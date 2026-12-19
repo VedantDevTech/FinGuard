@@ -1,0 +1,41 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js build output
+/.next/
+/.next-dev/
+/out/
+/build
+
+# Testing & coverage
+/coverage
+
+# Production & runtime secrets (NEVER commit real keys)
+.env
+.env.*
+!.env.example
+
+# Cloud, Firebase & Service Account credentials
+*.key
+*.pem
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+google-services.json
+.firebase/
+firebase-debug.log*
+secrets/
+
+# Debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Misc OS & IDE files
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
