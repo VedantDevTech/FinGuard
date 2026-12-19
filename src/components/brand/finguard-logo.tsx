@@ -17,7 +17,7 @@ export function FinGuardLogo({
   size = "md",
   theme = "light",
 }: FinGuardLogoProps) {
-  const px = size === "sm" ? 28 : size === "lg" ? 44 : 34;
+  const px = size === "sm" ? 28 : size === "lg" ? 40 : 32;
 
   return (
     <div
@@ -43,30 +43,18 @@ export function FinGuardLogo({
 
       {!compact && (
         <div className="flex flex-col">
-          <div className="flex items-center gap-1.5 leading-none">
-            <span
-              className={cn(
-                "text-[15px] font-semibold tracking-tight",
-                theme === "dark" ? "text-white" : "text-[#041335]"
-              )}
-            >
-              FinGuard
-            </span>
-            <span
-              className={cn(
-                "rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wide ring-1 ring-inset",
-                theme === "dark"
-                  ? "bg-[#00B44C]/20 text-[#34D399] ring-[#00B44C]/40"
-                  : "bg-[#00B44C]/10 text-[#007A38] ring-[#007A38]/25"
-              )}
-            >
-              AI
-            </span>
-          </div>
+          <span
+            className={cn(
+              "text-[15.5px] font-semibold tracking-[-0.02em] leading-none",
+              theme === "dark" ? "text-white" : "text-[#041335]"
+            )}
+          >
+            FinGuard AI
+          </span>
           {showTagline && (
             <span
               className={cn(
-                "mt-0.5 text-[11px] font-medium",
+                "mt-1 text-[11px] font-medium leading-none",
                 theme === "dark" ? "text-slate-300" : "text-[#64748B]"
               )}
             >

@@ -28,6 +28,8 @@ interface GeminiInsightCardProps {
   ledger: FinancialLedgerState;
   breakdown: SafeToSpendBreakdown;
   categories: CategorySpendSummary[];
+  scope?: "demo" | "personal";
+  getAuthToken?: () => Promise<string | null>;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -41,6 +43,8 @@ export function GeminiInsightCard({
   ledger,
   breakdown,
   categories,
+  scope = "demo",
+  getAuthToken,
 }: GeminiInsightCardProps) {
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
@@ -99,10 +103,21 @@ export function GeminiInsightCard({
     async (customQuestion?: string) => {
       setLoading(true);
       try {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (scope === "personal" && getAuthToken) {
+          const idToken = await getAuthToken();
+          if (idToken) {
+            headers.Authorization = `Bearer ${idToken}`;
+          }
+        }
+
         const res = await fetch("/api/insights", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           body: JSON.stringify({
+            scope,
             userQuestion: customQuestion?.trim() || undefined,
             deterministicSnapshot,
           } satisfies InsightRequestPayload),
@@ -127,7 +142,7 @@ export function GeminiInsightCard({
         setLoading(false);
       }
     },
-    [deterministicSnapshot]
+    [deterministicSnapshot, getAuthToken, scope]
   );
 
   // Automatically fetch or refresh when key Safe-to-Spend figure changes

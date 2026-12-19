@@ -7,131 +7,154 @@
 
 ## 1. Executive Summary & Core Innovation
 
-Indian salaried users routinely hold a primary salary account alongside secondary emergency/goal savings accounts, multiple UPI handles, debit cards, credit cards, and standing NACH/BBPS mandates. Visible bank balances create an **illusion of liquidity**—leading users to spend money that is silently spoken for by rent, EMIs, utility bills, previous-cycle credit card dues, or protected savings.
+Indian salaried users, students, freelancers, and business owners routinely hold a primary salary account alongside secondary emergency/goal savings accounts, multiple UPI handles, debit cards, credit cards, and standing NACH/BBPS mandates. Visible bank balances create an **illusion of liquidity**—leading users to spend money that is silently spoken for by rent, EMIs, utility bills, previous-cycle credit card dues, or protected savings.
 
-**FinGuard AI** solves this through a **deterministic integer-paise Virtual Reservation & Safe-to-Spend Engine** paired with a **grounded server-side Gemini Financial Guardian**:
+**FinGuard AI** solves this through a **deterministic integer-paise Virtual Reservation & Safe-to-Spend Engine** paired with **Firebase Google Authentication**, **owner-isolated Cloud Firestore persistence**, and a **grounded server-side Gemini Financial Guardian**:
 
 $$\text{Safe-to-Spend} = \text{Eligible Liquid Balances} - \text{Protected Savings} - \text{Remaining Unpaid Obligations} - \text{Remaining Monthly Savings Goal} - \text{Uncovered Credit Commitments}$$
 
-FinGuard AI **never claims to physically block bank accounts or move real money**; instead, it maintains a transparent virtual reservation ledger that prevents double counting across bank transfers, bill payments, ATM cash withdrawals, and credit card cycles.
+FinGuard AI **never claims to physically block bank accounts, connect to live banking APIs, or move real money**; instead, it maintains a transparent virtual reservation ledger that prevents double counting across bank transfers, bill payments, loan EMIs, ATM cash withdrawals, and credit card cycles.
 
 ---
 
-## 2. System Architecture
+## 2. Cross-Project Cloud & Firebase Architecture
+
+FinGuard AI uses a clean **cross-project cloud separation**:
+- **Firebase Authentication & Cloud Firestore Project:** `finguard-c7d39` (`finguard-c7d39.firebaseapp.com`)
+- **Google Cloud Run & Gemini API Host Project:** `geminisprints26pnq-4906`
 
 ```mermaid
 flowchart LR
-    subgraph Client["Next.js App Router Client (React 19 + Zustand)"]
-        UI["Unified Overview Dashboard"]
-        Modals["Add Transaction & Salary/Budget Editors"]
-        Store["Persisted Ledger Store (localStorage)"]
+    subgraph Client["Next.js 15 App Router Client (React 19)"]
+        Landing["Public SaaS Landing (/)"]
+        AuthUI["Google OAuth (/login)"]
+        Wizard["7-Step Onboarding (/onboarding)"]
+        PersonalDash["Personal Dashboard (/dashboard)"]
+        SettingsUI["Profile & Settings (/settings)"]
+        DemoDash["Isolated Synthetic Demo (/demo)"]
         Engine["Deterministic Safe-to-Spend Engine (Integer Paise)"]
     end
 
-    subgraph Server["Next.js Node.js Server Runtime (Cloud Run Ready)"]
-        Route["POST /api/insights"]
-        Validator["Zod Request & Structured Output Schemas"]
+    subgraph FirebaseProj["Firebase Project (finguard-c7d39)"]
+        FBAuth["Firebase Google Auth (browserLocalPersistence)"]
+        Firestore["Cloud Firestore (users/{uid}/...) + Owner-Only Rules"]
     end
 
-    subgraph GoogleAI["Google Gemini API (@google/genai >= 3.8)"]
-        Helium["gemini-helium (Interactions API, store: false)"]
+    subgraph CloudRunProj["Cloud Run & AI Project (geminisprints26pnq-4906)"]
+        TokenGuard["Server Token Guard (Pinned aud/iss = finguard-c7d39)"]
+        SessionAPI["GET /api/auth/session"]
+        InsightsAPI["POST /api/insights"]
+        Gemini["Google GenAI SDK (gemini-helium, store: false)"]
     end
 
-    UI --> Modals
-    Modals --> Store
-    Store --> Engine
-    Engine --> UI
-    Engine -->|"Sanitized rupee aggregates (no raw PII)"| Route
-    Route --> Validator
-    Validator --> Helium
-    Helium -->|"Strict JSON Schema Output"| Route
-    Route --> UI
+    AuthUI --> FBAuth
+    Wizard --> Firestore
+    PersonalDash --> Firestore
+    SettingsUI --> Firestore
+    PersonalDash --> Engine
+    DemoDash --> Engine
+    PersonalDash -->|"Bearer Firebase ID Token + Sanitized Aggregates"| InsightsAPI
+    InsightsAPI --> TokenGuard
+    SessionAPI --> TokenGuard
+    InsightsAPI --> Gemini
 ```
 
-### Key Architectural Decisions
+### Key Architectural & Security Decisions
 
 1. **Integer Paise Arithmetic (`src/features/finance/currency.ts`)**:
-   - Every balance, obligation, credit limit, and transaction is stored and computed in integer paise (`₹1 = 100 paise`) to eliminate IEEE-754 floating-point rounding drift.
+   - Every balance, obligation, credit limit, EMI, goal, and transaction is stored and computed in integer paise (`₹1 = 100 paise`) across both memory and Cloud Firestore.
    - Custom deterministic Indian numbering formatter (`formatINR`) formats lakhs and crores accurately (`₹1,50,000`, `-₹5,000`, `₹1.15L`).
 
-2. **Anti-Double-Counting Ledger Invariants (`src/features/finance/engine/safe-to-spend.ts`)**:
-   - **Internal Self-Transfers**: Transfers between owned accounts (`HDFC → ICICI`) adjust individual balances equally while keeping `combinedBankBalancePaise`, `safeToSpendPaise`, and monthly consumption expenditure unchanged.
-   - **Paid Reserved Obligations**: Settling a reserved bill (`₹25,000` rent) reduces both the source bank balance and the remaining unpaid reservation by `₹25,000`, keeping `Safe-to-Spend` steady unless actual spend exceeds the reserved budget.
-   - **Credit Card Guardrails**: Unused credit card limits (`₹3,45,000`) are strictly excluded from liquid cash. Previous-cycle statement dues (`₹5,000`) linked to an obligation are counted once; new unbilled credit card purchases immediately increment `uncoveredCreditCommitmentsPaise` and reduce `Safe-to-Spend`. Subsequent credit card bill repayments are classified as `credit_card_repayment` (`liability_settlement`) so card spend is never counted twice in monthly consumption charts.
-   - **ATM Cash Wallet**: When cash tracking is enabled, ATM withdrawals transfer value from the bank account into the virtual `Cash Wallet` without inflating consumption expenses until cash is actually spent.
+2. **Cross-Project Server Token Verification (`src/lib/firebase/admin.ts` & `src/lib/firebase/server-auth-guard.ts`)**:
+   - Never trusts client-provided user IDs in JSON bodies or query strings, and never assumes the Cloud Run default service account in `geminisprints26pnq-4906` automatically has IAM rights on `finguard-c7d39`.
+   - `verifyFirebaseIdToken(idToken)` verifies tokens strictly against explicit `FIREBASE_PROJECT_ID=finguard-c7d39`—using full Firebase Admin revocation verification (`checkRevoked = true`) when cross-project credentials/ADC are configured, or RS256 Google SecureToken public X.509 certificate verification pinned strictly to `iss = https://securetoken.google.com/finguard-c7d39` and `aud = finguard-c7d39`.
 
-3. **Grounded Server-Only Gemini Integration (`src/app/api/insights/route.ts`)**:
-   - Uses the official `@google/genai` SDK (`v3.12.0`) with `ai.interactions.create({ model: "gemini-helium", store: false, ... })` and structured JSON Schema output enforced via Zod (`z.toJSONSchema`).
-   - **Zero Hallucinated Math**: Gemini never computes balances or invents transactions. Deterministic TypeScript functions compute all figures first; Gemini receives only formatted aggregates (with masked/omitted account identifiers) to explain financial posture and answer user questions.
-   - **Graceful Degradation**: When `GEMINI_API_KEY` is absent, `/api/insights` returns `mode: "missing_credentials"` with a clear configuration notice and a verified deterministic insight—never crashing or faking live AI responses.
+3. **User-Specific Firestore Data Model & Security Rules (`firestore.rules`, `src/features/persistence/`)**:
+   - Hierarchical owner-scoped schema:
+     - `users/{uid}` — Root user profile & onboarding completion state
+     - `users/{uid}/accounts/{id}` — Multi-bank accounts & cash wallet (`manual_ledger`, masked 4 digits only)
+     - `users/{uid}/cards/{id}` — Linked debit cards & credit cards (masked 4 digits only)
+     - `users/{uid}/loans/{id}` — Loans & EMI terms
+     - `users/{uid}/transactions/{id}` — Recorded transactions in integer paise
+     - `users/{uid}/recurringBills/{id}` — Monthly/recurring essential obligations
+     - `users/{uid}/budgets/{id}` — `active` salary, virtual protected savings, & monthly goal document
+     - `users/{uid}/goals/{id}` — Virtual savings goals (`emergency_fund`, `travel`, `education`, `vehicle`, `home_purchase`, `custom`)
+     - `users/{uid}/alerts/{id}` — Persisted financial & anomaly alerts
+     - `users/{uid}/preferences/{id}` — `main` preferences (`en`/`hi`/`mr`, occupation, notification toggles) + `onboarding_draft` auto-resume state
+   - Client-side `assertOwnerUid(authenticatedUid, targetUid)` blocks cross-user path construction before any SDK call, backed by `firestore.rules` enforcing `request.auth.uid == userId`, integer-paise checks, and default-deny on all other paths.
 
-4. **Google Cloud Run Deployment Readiness**:
-   - `next.config.ts` enables `output: "standalone"`.
-   - Multi-stage `Dockerfile` runs as a non-root `nextjs` user listening on `$PORT` (`8080` default).
+4. **Anti-Double-Counting Ledger & Onboarding Compiler Invariants**:
+   - **Salary vs. Current Balance**: During onboarding, `monthlySalaryRupees` records income cadence and never adds salary a second time on top of `currentBalanceRupees`.
+   - **Loan EMIs & Credit Card Dues**: Step 5 loan EMIs check existing Step 4 monthly expenses before creating `ob-loan-*` obligations so EMIs are never subtracted twice. Credit card statement dues link via `linkedCreditCardId` so billed dues are reserved once while unused credit limits are strictly excluded from cash.
+   - **Virtual Protected Savings**: Account-level protected balances and goal-level existing savings reconcile via `Math.max(accountProtectedSum, goalExistingSum)` so existing reserves are never subtracted twice.
+   - **Zero Silent Demo Fallback**: `/dashboard` never falls back to synthetic data; users without accounts see a clear empty workspace CTA, while `/demo` remains isolated for jury evaluation.
+
+5. **Grounded Server-Only Gemini Integration (`src/app/api/insights/route.ts`)**:
+   - Uses `@google/genai` (`v3.12.0`) with `ai.interactions.create({ model: "gemini-helium", store: false, ... })` and Zod v4 `z.toJSONSchema`.
+   - Enforces `requireVerifiedAuthUser(request)` (`HTTP 401`) whenever `scope === "personal"`.
 
 ---
 
 ## 3. Feature-Based Directory Structure
 
 ```text
+firestore.rules                            # Owner-only Firestore security & integer-paise validation rules
 public/
-├── finguard-logo.png                  # Official F-Shield transparent square logo (#041335 & #00B44C)
-├── finguard-shield-logo.png           # High-res 2048x2048 F-Shield asset
-└── finguard-shield.svg                # Static brand shield SVG
+├── finguard-logo.png                      # Official F-Shield transparent square logo (#041335 & #00B44C)
+├── finguard-shield-logo.png               # High-res 2048x2048 F-Shield asset
+└── finguard-shield.svg                    # Static brand shield SVG
 src/
 ├── app/
-│   ├── api/insights/route.ts          # Server-only Gemini Interactions API endpoint
-│   ├── dashboard/                     # Interactive Financial Dashboard (/dashboard)
-│   │   ├── loading.tsx
-│   │   └── page.tsx
-│   ├── fonts/                         # Local Geist & Geist Mono variable fonts
-│   ├── globals.css                    # Brand tokens (#041335, #00B44C, #007A38) & reduced-motion
-│   ├── icon.png                       # F-Shield browser favicon (128x128 RGBA)
-│   ├── layout.tsx                     # Root application layout, fonts & SEO metadata
-│   ├── loading.tsx                    # Branded F-Shield loading screen
-│   ├── not-found.tsx                  # Branded route fallback
-│   └── page.tsx                       # Public SaaS Landing Page (/)
+│   ├── api/
+│   │   ├── auth/session/route.ts          # Protected server token verification endpoint
+│   │   └── insights/route.ts              # Server-only Gemini Interactions API endpoint (auth-guarded for personal)
+│   ├── dashboard/page.tsx                 # Protected Firestore-backed Personal Financial Dashboard
+│   ├── demo/page.tsx                      # Isolated synthetic evaluation workspace (/demo)
+│   ├── login/page.tsx                     # Premium Google Authentication page (/login)
+│   ├── onboarding/page.tsx                # 7-step personalized financial setup wizard (/onboarding)
+│   ├── settings/page.tsx                  # Profile, accounts, cards, bills, goals, language & logout (/settings)
+│   ├── fonts/                             # Local Geist & Geist Mono variable fonts
+│   ├── globals.css                        # Brand tokens (#041335, #00B44C, #007A38, #F7F9FC)
+│   ├── icon.png                           # F-Shield browser favicon
+│   ├── layout.tsx                         # Root layout + AuthProvider
+│   └── page.tsx                           # Production SaaS Landing Page (/)
 ├── components/
-│   ├── brand/finguard-logo.tsx        # Original FinGuard AI shield + rupee emblem
-│   ├── layout/
-│   │   ├── app-shell.tsx              # Responsive desktop sidebar + mobile drawer + header
-│   │   └── sidebar-nav.tsx            # Active Phase 1 modules + badged Phase 2 roadmap
-│   └── ui/                            # Reusable accessible primitives (Button, Card, Dialog, Badge, Input)
+│   ├── brand/finguard-logo.tsx            # Unified FinGuard AI F-Shield + wordmark
+│   ├── layout/                            # AppShell & SidebarNav (supports personal & demo workspaces)
+│   └── ui/                                # Accessible UI primitives
 ├── features/
-│   ├── accounts/components/           # Multi-bank, Cash Wallet, Credit Card & Loan summary cards
-│   ├── ai-insights/                   # Gemini Insight card + Zod request/response schemas
-│   ├── budget-salary/components/      # Salary allocation bar, Upcoming Bills, Salary & Budget modal
-│   ├── dashboard/components/          # Hero KPIs, expandable Safe-to-Spend waterfall, alerts, charts
-│   ├── finance/                       # Core deterministic engine, currency utils, 3-month dataset, Vitest tests
-│   ├── landing/components/            # Phase 1.5 modular SaaS landing page (12 sections + live engine demos)
-│   └── transactions/components/       # Filterable transaction feed, risk review, Add Transaction modal
+│   ├── accounts/components/               # Multi-bank, Cash Wallet, Credit Card & Loan summary cards
+│   ├── ai-insights/                       # Gemini Insight card + Zod schemas + API route tests
+│   ├── auth/auth-context.tsx              # Firebase GoogleAuthProvider, persistence, onboarding status & logout
+│   ├── budget-salary/components/          # Salary allocation bar, Upcoming Bills, Salary & Budget modal
+│   ├── dashboard/components/              # PersonalizedDashboardView, Demo DashboardView, SavingsGoalsCard, KPIs
+│   ├── finance/                           # Deterministic Safe-to-Spend engine, currency utils, synthetic demo data
+│   ├── landing/components/                # 11-section production SaaS landing page
+│   ├── onboarding/                        # 7-step wizard, Step 1–7 components & default draft factory
+│   ├── persistence/                       # Firestore CRUD/batch service, Zod schemas & Phase 2 Vitest suite
+│   ├── settings/settings-view.tsx         # Full personal settings & CRUD management
+│   └── transactions/components/           # Filterable transaction feed, risk review, Add Transaction modal
+├── lib/firebase/
+│   ├── client.ts                          # HMR-safe Firebase Auth & Firestore client SDK initializer
+│   ├── admin.ts                           # Server-only cross-project Firebase Admin & RS256 token verifier
+│   └── server-auth-guard.ts               # Bearer token request guard
 └── store/
-    └── use-finguard-store.ts          # Zustand store with localStorage persistence & Demo Reset
+    └── use-finguard-store.ts              # Isolated Zustand store used exclusively by /demo
 ```
 
 ---
 
-## 4. Phase 1 Implemented Deliverables vs. Future Phases
+## 4. Phase Implementation Status & Next Roadmap
 
-### Implemented in Phase 1 & Phase 1.5 (Current)
-- **Public SaaS Landing Page (`/`) & Brand Identity**:
-  - Official **F-Shield** brand identity (`/public/finguard-logo.png`, `#041335` Midnight Navy, `#00B44C` Emerald, `#007A38` Accessible Green) across Navbar, Dashboard Sidebar, Footer, Browser Favicon (`src/app/icon.png`), and Branded Loading Screen (`src/app/loading.tsx`), paired with local `Geist` and `Geist Mono` variable fonts.
-  - 12 modular sections: Sticky Blur Navbar, Progressive Safe-to-Spend Hero Showcase, 5-Slider Interactive Financial Simulator (with anti-double-counting EMI separation), 5-Tab Live Product Showcase reusing real dashboard components, Asymmetric 8-Capability Bento Grid, Server-Connected Gemini AI Advisor Demo, Midnight-Navy Interactive Fraud Review Scenario (`₹12,500` at `02:14 AM`), 3-Step How It Works, Honest Security & Privacy Pillars, Accessible 8-Question FAQ Accordion, Final CTA, and Footer.
-- **Interactive Financial Dashboard (`/dashboard`)**:
-  - Unified Financial Overview Dashboard with prominent Combined Balance (`₹1,50,000`), Safe-to-Spend (`₹20,000`), Protected Savings (`₹50,000`), Upcoming Obligations (`₹70,000`), and Daily Allowance (`₹1,538/day`).
-- Expandable step-by-step Safe-to-Spend formula waterfall.
-- Multi-bank account tracking (Primary Salary + 2 Savings + Cash Wallet), 2 linked Debit Cards, 2 Credit Cards, Consolidated Loan summary, and Total Debt (`₹3,47,000`) with masked identifiers and `Simulated` vs `Manual` badges.
-- 3 months (Oct, Nov, Dec 2026) of internally consistent synthetic Indian financial transactions across UPI, UPI QR, Debit Card, Credit Card, NEFT, IMPS, BBPS, and NACH.
-- Interactive **Add Transaction** modal (discretionary spend, bill settlement, self-transfer, ATM cash withdrawal, income/refund) with live pre-submit Safe-to-Spend impact preview.
-- Interactive **Salary & Budget Editor** modal updating salary amount/date, protected savings, monthly savings goal, cash wallet toggle, and per-bill allocations.
-- Explainable transaction risk flagging (e.g., 02:18 AM debit card spend, high-value impulse spend, unexpected international card charges) with user **Confirm Mine** / **Mark Suspicious** actions.
-- Real server-only Gemini API (`gemini-helium`) insight & Q&A endpoint with graceful missing-key fallback.
-- Local demo persistence (`localStorage`) + one-click **Reset Demo Data**.
-- Automated Vitest suite covering all 5 mandatory acceptance scenarios and edge cases.
+### Implemented Through Phase 2
+- **Phase 1 & 1.5**: Deterministic integer-paise Safe-to-Spend engine, 3-month synthetic Indian dataset in `/demo`, grounded `gemini-helium` server insight integration, official F-Shield branding, and 11-section production SaaS landing page (`/`).
+- **Phase 2A & 2B**: Real Firebase Google Authentication (`GoogleAuthProvider` + `signInWithPopup` + `browserLocalPersistence`), popup/error states, cross-project server ID token verification (`finguard-c7d39`), protected API routes, and two-column `/login` experience.
+- **Phase 2C**: Interactive 7-step personalized financial onboarding (`/onboarding`) with progress bar, `Previous`, `Next`, `Save & Continue Later`, automatic resume, Indian Rupee formatting, and editable Step 7 Financial Summary.
+- **Phase 2D**: Complete `users/{uid}` + 9-subcollection Cloud Firestore persistence layer with batched writes, duplicate protection, Zod validation, and strict owner-only `firestore.rules`.
+- **Phase 2E & 2F**: Personalized `/dashboard` (zero synthetic fallback, helpful empty state, live recalculation) and `/settings` (profile, language `en`/`hi`/`mr`, income, accounts, credit cards, recurring bills, virtual savings goals, notifications, logout).
 
-### Planned for Phase 2 & Phase 3
-- **Multi-Turn Gemini Financial Agent & Tool Calling**: Dedicated `/advisor` workspace with function-calling tools (`simulatePurchase`, `findSubscriptionLeakage`, `compareMonthOverMonth`, `simulateSalaryDelay`).
-- **Interactive Purchase Affordability Simulator**: Upfront vs. no-cost/standard EMI comparison, interest amortization, and post-purchase Safe-to-Spend trajectory.
-- **Dedicated Fraud & Behavioral Anomaly Workbench**: Duplicate UPI detection, rapid micro-transaction bursts, payday overspending velocity curves, and merchant category learning rules.
-- **Firebase Authentication & Cloud Firestore**: Multi-user authenticated persistence with per-user security rules and CSV bank statement import parser.
-- **Indian Localization & Voice Accessibility**: Full UI and Gemini voice/TTS support (`gemini-transcribe-1` & `gemini-3.8-flash-lite-tts`) in English, Hindi (`हिन्दी`), and Marathi (`मराठी`), plus RBI Account Aggregator (AA) consent flow simulation.
+### Planned for Phase 3
+- **Multi-Turn Gemini Financial Agent (`/advisor`)**: Dedicated conversational workspace with structured tool calling (`simulatePurchase`, `findSubscriptionLeakage`, `compareMonthOverMonth`, `simulateSalaryDelay`).
+- **Interactive Purchase Affordability Simulator (`/simulator`)**: Upfront vs. EMI comparison, interest amortization, and post-purchase Safe-to-Spend timeline.
+- **Dedicated Fraud & Anomaly Workbench & CSV Statement Import**: Behavioral anomaly scoring, merchant category rule learning, and bank statement CSV import.
+- **Full Multilingual Copy & Voice Assistance**: Complete Hindi (`हिन्दी`) and Marathi (`मराठी`) UI translations and Gemini speech/TTS assistance.

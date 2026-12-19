@@ -8,6 +8,7 @@ import {
   type InsightApiResponse,
   type InsightRequestPayload,
 } from "@/features/ai-insights/schemas/insight-schema";
+import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,7 +131,31 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
     );
   }
 
-  const { deterministicSnapshot, userQuestion } = parsedRequest.data;
+  const { scope, deterministicSnapshot, userQuestion } = parsedRequest.data;
+
+  // Protect personal financial insight requests with server-side Firebase ID token verification
+  if (scope === "personal") {
+    const verifiedUser = await requireVerifiedAuthUser(request);
+    if (!verifiedUser) {
+      return NextResponse.json(
+        {
+          mode: "api_error",
+          generatedAtIso: new Date().toISOString(),
+          configurationMessage:
+            "Authentication required: sign in with Google to generate personal financial insights.",
+          insight: {
+            headline: "Sign in required for personal insights",
+            explanation:
+              "Personal financial insight endpoints require a verified Firebase ID token.",
+            actionableTip: "Sign in via /login and try again.",
+            focusArea: "safe_to_spend_pacing",
+          },
+        },
+        { status: 401 }
+      );
+    }
+  }
+
   const apiKey = process.env.GEMINI_API_KEY?.trim();
 
   // Graceful handling when GEMINI_API_KEY is not configured in .env.local / Cloud Run

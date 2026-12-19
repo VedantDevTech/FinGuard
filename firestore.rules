@@ -1,0 +1,118 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidShortString(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function hasAuditTimestamps() {
+      return request.resource.data.updatedAtIso is string
+        && request.resource.data.updatedAtIso.size() >= 10;
+    }
+
+    // Root User Document: users/{userId}
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.onboardingCompleted is bool
+        && hasAuditTimestamps();
+      allow delete: if isOwner(userId);
+
+      // Bank & Cash Accounts (integer paise enforced)
+      match /accounts/{accountId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.institutionName, 100)
+          && request.resource.data.balancePaise is int
+          && request.resource.data.isPrimarySalary is bool;
+        allow delete: if isOwner(userId);
+      }
+
+      // Debit & Credit Cards (masked last-4 only; integer paise enforced)
+      match /cards/{cardId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.cardKind in ['debit', 'credit']
+          && isValidShortString(request.resource.data.maskedCardNumber, 16);
+        allow delete: if isOwner(userId);
+      }
+
+      // Loans & EMIs (integer paise enforced)
+      match /loans/{loanId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.lenderName, 100)
+          && request.resource.data.outstandingPrincipalPaise is int
+          && request.resource.data.monthlyEmiPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // Financial Transactions (integer paise enforced)
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.merchant, 120)
+          && request.resource.data.amountPaise is int
+          && request.resource.data.amountPaise >= 0;
+        allow delete: if isOwner(userId);
+      }
+
+      // Recurring Bills & Essential Obligations (integer paise enforced)
+      match /recurringBills/{billId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.title, 120)
+          && request.resource.data.allocatedPaise is int
+          && request.resource.data.paidPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // Salary & Active Cycle Budget Configuration
+      match /budgets/{budgetId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.monthlyNetSalaryPaise is int
+          && request.resource.data.protectedSavingsPaise is int
+          && request.resource.data.monthlySavingsGoalPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // Virtual Savings Goals
+      match /goals/{goalId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.title, 120)
+          && request.resource.data.targetAmountPaise is int
+          && request.resource.data.existingSavedPaise is int
+          && request.resource.data.monthlyContributionPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // User Financial Alerts
+      match /alerts/{alertId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Preferences & Saved Onboarding Progress
+      match /preferences/{prefId} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // Default deny-all rule for every other path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

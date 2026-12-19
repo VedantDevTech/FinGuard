@@ -28,6 +28,7 @@ export const geminiFinancialInsightSchema = z.object({
 export type GeminiFinancialInsight = z.infer<typeof geminiFinancialInsightSchema>;
 
 export const insightRequestPayloadSchema = z.object({
+  scope: z.enum(["demo", "personal"]).optional().default("demo"),
   userQuestion: z.string().trim().max(240).optional(),
   deterministicSnapshot: z.object({
     activeCycleMonth: z.string(),
@@ -57,7 +58,7 @@ export const insightRequestPayloadSchema = z.object({
   }),
 });
 
-export type InsightRequestPayload = z.infer<typeof insightRequestPayloadSchema>;
+export type InsightRequestPayload = z.input<typeof insightRequestPayloadSchema>;
 
 export interface InsightApiResponse {
   mode: "gemini_live" | "missing_credentials" | "api_error";

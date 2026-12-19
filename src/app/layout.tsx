@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { AuthProvider } from "@/features/auth/auth-context";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -18,24 +19,23 @@ const geistMono = localFont({
 
 export const metadata: Metadata = {
   title: {
-    default: "FinGuard AI — Know What You Can Truly Afford",
+    default: "FinGuard AI — Your Money. Smarter Decisions.",
     template: "%s | FinGuard AI",
   },
   description:
-    "Your bank balance isn't your spending balance. Consolidate accounts, cards, bills, EMIs, and protected savings to discover what you can safely spend before payday — powered by Google Gemini.",
+    "Manage every account, track every expense, protect your savings and discover what you can safely spend with your personal AI financial guardian.",
   keywords: [
     "FinGuard AI",
+    "personal finance platform",
     "safe to spend",
-    "personal finance India",
-    "salary budget planner",
-    "UPI expense tracker",
-    "EMI affordability calculator",
-    "Google Gemini finance",
+    "smart budgeting India",
+    "multi-bank tracker",
+    "AI financial advisor",
   ],
   openGraph: {
-    title: "FinGuard AI — Know What You Can Truly Afford",
+    title: "FinGuard AI — Your Money. Smarter Decisions.",
     description:
-      "Bring your accounts, cards, bills, and savings together. Discover what you can safely spend before your next payday with your AI financial guardian.",
+      "Manage every account, track every expense, protect your savings and discover what you can safely spend with your personal AI financial guardian.",
     type: "website",
     locale: "en_IN",
     siteName: "FinGuard AI",
@@ -54,7 +54,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="antialiased selection:bg-[#00B44C]/15 selection:text-[#041335]">
-        {children}
+        <AuthProvider>{children}</AuthProvider>
       </body>
     </html>
   );

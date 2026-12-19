@@ -7,35 +7,31 @@ import { cn } from "@/lib/utils";
 const FAQ_ITEMS = [
   {
     q: "What is FinGuard AI?",
-    a: "FinGuard AI is a proactive personal financial guardian built for Indian salaried users. It consolidates multi-bank balances, virtually ring-fences upcoming essential obligations and protected savings, flags unusual transactions for review, and pairs deterministic integer-paise accounting with grounded Google Gemini explanations.",
+    a: "FinGuard AI is a personal financial planning platform built for Indian households and salaried professionals. It brings your accounts, bills, EMIs, and savings goals into one view so you always know what you can truly afford to spend.",
   },
   {
     q: "How is my safe-to-spend amount calculated?",
-    a: "Safe-to-Spend equals your current eligible liquid bank (and tracked cash) balances minus protected existing savings, minus remaining unpaid monthly obligations, minus your active monthly savings goal reservation, minus any uncovered unbilled credit card purchases. Unused credit card limits are never counted as cash.",
+    a: "Your Safe-to-Spend balance starts with your eligible liquid cash balances and subtracts your protected savings reserve, unpaid monthly bills and EMIs, your monthly savings goal, and any unbilled credit card purchases. Unused credit card limits are never counted as available money.",
   },
   {
-    q: "Can I manage multiple accounts?",
-    a: "Yes. You can track one primary salary account alongside multiple secondary savings accounts, a physical Cash Wallet, debit cards, credit cards, and loan EMIs. Internal transfers between your owned bank accounts are recognized automatically so they never inflate income or expenses.",
+    q: "Can I manage multiple accounts and cards?",
+    a: "Yes. You can designate one primary salary account alongside multiple savings accounts, cash on hand, debit cards, credit cards, and loans. Transfers between your own accounts are recognized automatically so they are never counted twice.",
   },
   {
-    q: "Does FinGuard physically lock my money?",
-    a: "No. FinGuard AI never blocks bank accounts, holds funds, or transfers real money. All reservations for rent, bills, EMIs, and savings are transparent virtual accounting guardrails designed to give you accurate spending clarity.",
+    q: "Does FinGuard physically lock or move my money?",
+    a: "Never. FinGuard AI sets aside your bills and savings purely within your planning view so you see an accurate spending balance—your actual bank accounts remain completely untouched and under your sole control.",
   },
   {
-    q: "How does Gemini help me?",
-    a: "Deterministic TypeScript functions compute every rupee figure first—preventing AI arithmetic errors or hallucinated balances. Our server-side Google Gemini integration (@google/genai) then translates those verified numbers into clear, personalized answers when you ask where your salary went or whether a purchase fits your budget.",
+    q: "How does the AI financial advisor work?",
+    a: "Every balance, obligation, and budget figure is calculated accurately first, and Google Gemini translates those verified numbers into clear answers when you ask about spending habits, upcoming bills, or major purchases.",
   },
   {
-    q: "Can FinGuard detect suspicious transactions?",
-    a: "FinGuard evaluates explainable risk signals such as unusual late-night hours, unfamiliar merchants, high-value spending spikes, and unexpected international card charges. Flagged entries are surfaced as review indicators so you can confirm legitimate purchases or mark them suspicious.",
+    q: "How does unusual payment protection help me?",
+    a: "FinGuard highlights transactions that depart from your normal patterns—such as late-night charges, unfamiliar merchants, or unusually large amounts—and explains why each item stood out so you can confirm or flag it.",
   },
   {
-    q: "Is this connected to real bank accounts?",
-    a: "No. This hackathon application uses realistic, internally consistent synthetic Indian financial data (Oct–Dec 2026) and manual demo entry. Real bank credentials are never requested, and simulated accounts are clearly badged throughout the interface.",
-  },
-  {
-    q: "How is my financial information handled?",
-    a: "Interactive changes you make in the demo are stored locally in your browser's localStorage and can be reset to baseline in one click. When generating AI insights, only aggregated rupee summaries (without raw account numbers) are sent to our server-only Gemini endpoint with server retention disabled (store: false).",
+    q: "Does FinGuard connect directly to live bank accounts today?",
+    a: "FinGuard currently supports structured manual tracking without requesting bank passwords, PINs, or live banking credentials, keeping you in complete control of the financial data in your workspace.",
   },
 ];
 
@@ -43,28 +39,25 @@ export function FaqSection() {
   const [openIndex, setOpenIndex] = useState<number | null>(0);
 
   return (
-    <section
-      id="faq"
-      className="scroll-mt-20 border-b border-slate-200/75 bg-white py-20 sm:py-28"
-    >
-      <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+    <section id="faq" className="scroll-mt-20 bg-white py-20 sm:py-28">
+      <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="text-center">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#007A38]">
-            Frequently Asked Questions
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#007A38]">
+            FAQ
           </p>
-          <h2 className="mt-2 text-3xl font-semibold tracking-tight text-[#041335] sm:text-4xl">
-            Clear answers on how FinGuard AI works.
+          <h2 className="mt-3 text-3xl font-semibold tracking-[-0.025em] text-[#041335] sm:text-4xl">
+            Common questions, answered clearly.
           </h2>
         </div>
 
-        <div className="mt-12 divide-y divide-slate-200/90 rounded-2xl border border-slate-200/90 bg-white">
+        <div className="mt-12 divide-y divide-slate-200/80 border-t border-b border-slate-200/80">
           {FAQ_ITEMS.map((item, idx) => {
             const isOpen = openIndex === idx;
             const panelId = `faq-panel-${idx}`;
             const buttonId = `faq-btn-${idx}`;
 
             return (
-              <div key={item.q} className="px-5 sm:px-6">
+              <div key={item.q}>
                 <h3>
                   <button
                     id={buttonId}
@@ -72,7 +65,7 @@ export function FaqSection() {
                     aria-expanded={isOpen}
                     aria-controls={panelId}
                     onClick={() => setOpenIndex(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 py-4.5 text-left text-sm sm:text-[15px] font-semibold text-[#041335] transition-colors hover:text-[#007A38] focus-visible:outline-none cursor-pointer"
+                    className="flex w-full items-center justify-between gap-4 py-5 text-left text-[15px] font-medium text-[#041335] transition-colors hover:text-[#007A38] focus-visible:outline-none cursor-pointer"
                   >
                     <span>{item.q}</span>
                     <ChevronDown
@@ -89,7 +82,7 @@ export function FaqSection() {
                     id={panelId}
                     role="region"
                     aria-labelledby={buttonId}
-                    className="pb-5 pr-6 text-xs sm:text-sm leading-relaxed text-[#64748B]"
+                    className="pb-5 pr-8 text-sm leading-relaxed text-[#64748B]"
                   >
                     {item.a}
                   </div>

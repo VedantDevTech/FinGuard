@@ -1,12 +1,16 @@
 import type { Metadata } from "next";
-import { DashboardView } from "@/features/dashboard/components/dashboard-view";
+import { PersonalizedDashboardView } from "@/features/dashboard/components/personalized-dashboard-view";
 
 export const metadata: Metadata = {
-  title: "Financial Dashboard",
+  title: "Personal Financial Dashboard",
   description:
-    "Interactive Safe-to-Spend dashboard, multi-bank ledger, reserved obligations, and Gemini AI financial insights.",
+    "Your private Safe-to-Spend financial workspace synced securely with Firestore.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function DashboardPage() {
-  return <DashboardView />;
+  return <PersonalizedDashboardView />;
 }

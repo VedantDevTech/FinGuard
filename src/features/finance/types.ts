@@ -22,9 +22,13 @@ export interface BankAccount {
   isPrimarySalary: boolean;
   isLiquidEligible: boolean;
   balancePaise: Paise;
+  /** Optional per-account protected savings allocation */
+  protectedBalancePaise?: Paise;
   integrationStatus: BankIntegrationStatus;
   upiHandle?: string;
   accentHex: string;
+  createdAtIso?: string;
+  updatedAtIso?: string;
 }
 
 export interface DebitCard {
@@ -34,6 +38,8 @@ export interface DebitCard {
   network: "RuPay" | "Visa" | "Mastercard";
   maskedCardNumber: string;
   dailyPosLimitPaise: Paise;
+  createdAtIso?: string;
+  updatedAtIso?: string;
 }
 
 export interface CreditCard {
@@ -51,18 +57,32 @@ export interface CreditCard {
   statementDay: number;
   dueDateIso: string;
   integrationStatus: BankIntegrationStatus;
+  createdAtIso?: string;
+  updatedAtIso?: string;
 }
 
 export type ObligationCategory =
   | "rent"
-  | "loan_emi"
-  | "groceries"
+  | "electricity"
+  | "water"
   | "utilities"
+  | "groceries"
   | "transportation"
   | "insurance"
+  | "medical"
+  | "education"
+  | "subscriptions"
+  | "family_support"
   | "telecom"
+  | "loan_emi"
   | "credit_card_due"
   | "other_essential";
+
+export type RecurrenceInterval =
+  | "monthly"
+  | "quarterly"
+  | "yearly"
+  | "one_time";
 
 export interface EssentialObligation {
   id: string;
@@ -74,9 +94,15 @@ export interface EssentialObligation {
   paidPaise: Paise;
   dueDateIso: string;
   isRecurringMonthly: boolean;
+  recurrence?: RecurrenceInterval;
+  paymentAccountId?: string;
   /** Links a credit card bill obligation to its CreditCard to prevent double counting */
   linkedCreditCardId?: string;
+  /** Links a loan EMI obligation to its LoanSummary to prevent double counting */
+  linkedLoanId?: string;
   payeeLabel: string;
+  createdAtIso?: string;
+  updatedAtIso?: string;
 }
 
 export type PaymentMode =
@@ -158,6 +184,8 @@ export interface Transaction {
   riskScore?: number;
   riskExplanation?: string;
   riskStatus?: RiskReviewStatus;
+  createdAtIso?: string;
+  updatedAtIso?: string;
 }
 
 export interface SalaryAndSavingsConfig {
@@ -168,6 +196,8 @@ export interface SalaryAndSavingsConfig {
   nextSalaryDateIso: string;
   salaryCreditDay: number;
   monthlyNetSalaryPaise: Paise;
+  additionalMonthlyIncomePaise?: Paise;
+  additionalIncomeLabel?: string;
   primarySalaryAccountId: string;
   /** Existing protected emergency / goal savings virtually locked across accounts */
   protectedSavingsPaise: Paise;
@@ -181,13 +211,61 @@ export interface SalaryAndSavingsConfig {
 export interface LoanSummary {
   id: string;
   lenderName: string;
-  loanType: "Auto & Education Consolidated Loan" | "Home Loan" | "Personal Loan";
+  loanType: string;
   principalPaise: Paise;
   outstandingPrincipalPaise: Paise;
   monthlyEmiPaise: Paise;
   interestRatePercent: number;
   remainingTenureMonths: number;
+  nextDueDateIso?: string;
   linkedObligationId: string;
+  createdAtIso?: string;
+  updatedAtIso?: string;
+}
+
+export type SavingsGoalCategory =
+  | "emergency_fund"
+  | "travel"
+  | "education"
+  | "vehicle"
+  | "home_purchase"
+  | "custom";
+
+export interface SavingsGoal {
+  id: string;
+  title: string;
+  category: SavingsGoalCategory;
+  targetAmountPaise: Paise;
+  existingSavedPaise: Paise;
+  monthlyContributionPaise: Paise;
+  targetDateIso: string;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export type EmploymentType =
+  | "salaried"
+  | "freelancer"
+  | "business_owner"
+  | "student";
+
+export type SupportedLanguage = "en" | "hi" | "mr";
+
+export interface NotificationPreferences {
+  billReminders: boolean;
+  shortfallAlerts: boolean;
+  unusualSpendAlerts: boolean;
+  weeklyDigest: boolean;
+}
+
+export interface UserPreferences {
+  occupation: string;
+  employmentType: EmploymentType;
+  preferredLanguage: SupportedLanguage;
+  currency: "INR";
+  financialPriorities: string[];
+  notifications: NotificationPreferences;
+  updatedAtIso: string;
 }
 
 export interface FinancialLedgerState {
@@ -198,6 +276,7 @@ export interface FinancialLedgerState {
   obligations: EssentialObligation[];
   loans: LoanSummary[];
   transactions: Transaction[];
+  goals?: SavingsGoal[];
 }
 
 export interface SafeToSpendBreakdown {

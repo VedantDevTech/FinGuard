@@ -23,9 +23,13 @@ import type { MonthlyCashflowPoint } from "@/features/finance/types";
 
 interface IncomeExpenseChartProps {
   data: MonthlyCashflowPoint[];
+  borderless?: boolean;
 }
 
-export function IncomeExpenseChart({ data }: IncomeExpenseChartProps) {
+export function IncomeExpenseChart({
+  data,
+  borderless = false,
+}: IncomeExpenseChartProps) {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -40,15 +44,25 @@ export function IncomeExpenseChart({ data }: IncomeExpenseChartProps) {
   }));
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader>
-        <CardTitle>3-Month Income vs. Consumption Trend</CardTitle>
+    <Card
+      className={
+        borderless
+          ? "h-full flex flex-col border-0 shadow-none bg-transparent"
+          : "h-full flex flex-col"
+      }
+    >
+      <CardHeader className={borderless ? "px-0 pt-0" : undefined}>
+        <CardTitle>3-Month Income vs. Spending Trend</CardTitle>
         <CardDescription>
-          Self-transfers and credit card repayments are excluded to prevent double counting
+          Transfers between owned accounts and card bill settlements are excluded from spending totals
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="flex-1 min-h-[270px]">
+      <CardContent
+        className={
+          borderless ? "flex-1 min-h-[260px] px-0 pb-0" : "flex-1 min-h-[270px]"
+        }
+      >
         {!mounted ? (
           <div className="flex h-[250px] items-center justify-center rounded-lg bg-slate-50 text-xs text-slate-400">
             Loading cashflow chart...
@@ -101,13 +115,13 @@ export function IncomeExpenseChart({ data }: IncomeExpenseChartProps) {
                 />
                 <Bar
                   dataKey="Income"
-                  fill="#059669"
+                  fill="#00B44C"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={28}
                 />
                 <Bar
                   dataKey="Essential Needs"
-                  fill="#0B1528"
+                  fill="#041335"
                   radius={[4, 4, 0, 0]}
                   maxBarSize={28}
                 />

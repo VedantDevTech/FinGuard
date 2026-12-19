@@ -1,4 +1,9 @@
-import type { ObligationCategory, PaymentMode, SpendingCategory } from "./types";
+import type {
+  ObligationCategory,
+  PaymentMode,
+  SavingsGoalCategory,
+  SpendingCategory,
+} from "./types";
 
 export const SPENDING_CATEGORY_LABELS: Record<SpendingCategory, string> = {
   salary: "Salary Credit",
@@ -25,15 +30,21 @@ export const SPENDING_CATEGORY_LABELS: Record<SpendingCategory, string> = {
 };
 
 export const OBLIGATION_CATEGORY_LABELS: Record<ObligationCategory, string> = {
-  rent: "Home Rent",
-  loan_emi: "Loan EMIs",
-  groceries: "Groceries & Provisions",
+  rent: "House Rent",
+  electricity: "Electricity",
+  water: "Water",
   utilities: "Electricity & Utilities",
+  telecom: "Internet & Mobile Recharge",
+  groceries: "Groceries & Provisions",
   transportation: "Transportation & Fuel",
   insurance: "Insurance Premiums",
-  telecom: "Mobile & Broadband",
+  medical: "Medical Expenses",
+  education: "Education",
+  subscriptions: "Subscriptions",
+  family_support: "Family Support",
+  loan_emi: "Loan EMIs",
   credit_card_due: "Credit Card Statement Due",
-  other_essential: "Other Essential Expenses",
+  other_essential: "Other Custom Expense",
 };
 
 export const PAYMENT_MODE_LABELS: Record<PaymentMode, string> = {
@@ -57,12 +68,28 @@ export const OBLIGATION_TO_SPENDING_CATEGORY: Record<
   SpendingCategory
 > = {
   rent: "rent",
-  loan_emi: "loan_emi",
-  groceries: "groceries",
+  electricity: "utilities",
+  water: "utilities",
   utilities: "utilities",
+  groceries: "groceries",
   transportation: "transportation",
   insurance: "insurance",
+  medical: "fitness_health",
+  education: "other_essential",
+  subscriptions: "subscriptions",
+  family_support: "other_essential",
   telecom: "telecom",
+  loan_emi: "loan_emi",
   credit_card_due: "credit_card_bill",
   other_essential: "other_essential",
 };
+
+export const SAVINGS_GOAL_CATEGORY_LABELS: Record<SavingsGoalCategory, string> =
+  {
+    emergency_fund: "Emergency Fund",
+    travel: "Travel & Vacation",
+    education: "Higher Education",
+    vehicle: "Vehicle Purchase",
+    home_purchase: "Home Down Payment",
+    custom: "Custom Goal",
+  };

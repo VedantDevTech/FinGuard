@@ -24,6 +24,7 @@ interface HeroKpiGridProps {
   unpaidObligationCount: number;
   isFormulaExpanded: boolean;
   onToggleFormula: () => void;
+  workspaceMode?: "demo" | "personal";
 }
 
 export function HeroKpiGrid({
@@ -32,6 +33,7 @@ export function HeroKpiGrid({
   unpaidObligationCount,
   isFormulaExpanded,
   onToggleFormula,
+  workspaceMode = "demo",
 }: HeroKpiGridProps) {
   const isShortfall = breakdown.isShortfall;
 
@@ -147,6 +149,10 @@ export function HeroKpiGrid({
             {breakdown.cashWalletBalancePaise > 0 ? (
               <span className="tabular-nums font-medium text-slate-700">
                 +{formatINR(breakdown.cashWalletBalancePaise)} Cash
+              </span>
+            ) : workspaceMode === "personal" ? (
+              <span className="text-[11px] text-slate-600 font-medium">
+                Manual Ledger
               </span>
             ) : (
               <span className="text-[11px] text-amber-700 font-medium">
