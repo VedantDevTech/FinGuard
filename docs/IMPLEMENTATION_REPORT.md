@@ -20,7 +20,8 @@
 | **Phase 3.5** | ✅ Verified | `dac4aad72a2a4f50b667c25771abcec583e23aad` | Multi-Source Financial Inbox (`/inbox`), 22-class Indian bank parser, 7-state corroboration, FinGuard Shield (`/security`), live `gemini-helium` Scam Scanner, Fake-Credit Verifier, local `jsQR` QR Guard & 8 Jury Scenarios |
 | **Auth Enhancement** | ✅ Verified | `0188758618c52aaf7fb1150cfb9443c2e9a4179b` | Dual-provider Email/Password + Google OAuth (`/login`, `/signup`, `/verify-email`, `/forgot-password`), password strength meter, `Remember me`, anti-enumeration reset & cross-provider `linkWithCredential` |
 | **Phase 4A** | ✅ Verified | `92aea30f4dffb6580972f3b9e1a841b7992c0e80` | Production `Dockerfile` + `/api/config/firebase-public` runtime fallback, strict `email_verified == true` across client/API/`firestore.rules` (blocking unverified Google tokens too), salary-cycle arrears & reservation rollover fix, `/api/health`, rate-limit + timeout guards, Secret Manager & Cloud Run deployment (`finguard-ai`) |
-| **Phase 4B** | ✅ Verified | *(Latest commit on `main`)* | Financial Connections Center (`/connections`, `/demo/connections`), separate Gmail `gmail.readonly` OAuth 2.0 + AES-256-GCM token vault + incremental sync, Setu AA v2 Sandbox adapter + synthetic ReBIT fixtures, Direct Bank Partner interfaces, isolated Kotlin Android Companion (`mobile-android/`), 5-source corroboration, and configurable **Sleep Guard** |
+| **Phase 4B** | ✅ Verified | `33d9e579829f5e3e0ddf560ff3ffde6e25e16394` | Financial Connections Center (`/connections`, `/demo/connections`), separate Gmail `gmail.readonly` OAuth 2.0 + AES-256-GCM token vault + incremental sync, Setu AA v2 Sandbox adapter + synthetic ReBIT fixtures, Direct Bank Partner interfaces, isolated Kotlin Android Companion (`mobile-android/`), 5-source corroboration, and configurable **Sleep Guard** |
+| **FCM HTTP v1** | ✅ Verified | *(Latest commit on `main`)* | Firebase Cloud Messaging HTTP v1 (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `/firebase-messaging-sw.js`, `/api/notifications/token`, `/api/notifications/send`), explicit browser consent, device manager, 9-category alert engine, lock-screen privacy scrubbing, deduplication, header Notification Bell Center + unread counter & Send Test Notification |
 
 ---
 
@@ -48,14 +49,19 @@ See [`docs/FINANCIAL_INTEGRATIONS.md`](./FINANCIAL_INTEGRATIONS.md) for full set
 - **Setu Account Aggregator v2 (`src/features/connections/account-aggregator/`)**: Provider-independent adapter supporting real Setu Sandbox API (`SETU_AA_CLIENT_ID`/`SECRET`) and clearly labeled synthetic ReBIT fixtures across HDFC, SBI, ICICI, Axis, and Kotak.
 - **Native Kotlin Android Companion (`mobile-android/`)**: Opt-in bank SMS & GPay/PhonePe/Paytm/BHIM `NotificationListenerService` with on-device OTP exclusion + zero-permission `ShareFallbackActivity`.
 - **Advanced FinGuard Shield**: User-configurable **Sleep Guard** (active sleeping-hours alerting clearly distinguished from future bank-authorized intervention), micro-transaction card-testing detection, and credit card spike alerts.
+- **Firebase Cloud Messaging (HTTP v1) & Privacy-Safe Push Engine (`src/features/notifications/`)**:
+  - Uses official `firebase-admin/messaging` (`https://fcm.googleapis.com/v1/projects/finguard-c7d39/messages:send`), `/public/firebase-messaging-sw.js`, and `NEXT_PUBLIC_FIREBASE_VAPID_KEY` with explicit user consent.
+  - Covers all **9 financial & security scenarios** (suspicious transactions, midnight Sleep Guard activity, large outflows, scam/phishing messages, low/shortfall Safe-to-Spend, verified salary credits, EMI/credit card due dates, savings goal milestones, and upcoming recurring bills) with deterministic `dedupeKey` deduplication.
+  - Enforces **lock-screen privacy scrubbing** (`sanitizeLockScreenText` / `scrubForLockScreen`) so OS lock screens never display rupee amounts, balances, card/account digits, OTPs, or UPI handles.
+  - Includes header **Notification Bell Center** (unread badge, foreground toast banner, lock-screen preview toggle, **Send Test Notification**) and full **Registered Push Devices + 9-Category Rules** management in `/settings` and `/security`.
 
 ---
 
-## 4. Verification Matrix (`78 / 78` Automated Tests + Cloud Run Live QA)
+## 4. Verification Matrix (`83 / 83` Automated Tests + Cloud Run Live QA)
 
-- **Vitest Automated Tests (`npm test`):** **✅ 78 / 78 Passed across 10 suites** (up from 64 baseline; includes 6 Phase 4A salary-cycle/production tests + all 8 Phase 4B multi-source & security acceptance tests).
+- **Vitest Automated Tests (`npm test`):** **✅ 83 / 83 Passed across 11 suites** (up from 64 baseline; includes 6 Phase 4A salary-cycle/production tests, all 8 Phase 4B multi-source & security acceptance tests, and 5 FCM HTTP v1 privacy/deduplication/rules tests).
 - **TypeScript (`npm run typecheck`) & ESLint (`npm run lint`):** **✅ 0 Errors, 0 Warnings**.
-- **Standalone Production Build (`npm run build`):** **✅ Passed** (`21` static pages + `10` dynamic API routes).
+- **Standalone Production Build (`npm run build`):** **✅ Passed** (`21` static pages + `13` dynamic API routes).
 - **Google Cloud Run Deployment (`finguard-ai`, `geminisprints26pnq-4906`, `asia-south1`):**
   - Port `8080` (`0.0.0.0`), `min-instances=0`, `max-instances=3`, `1 GiB` RAM, `1` vCPU.
   - `GEMINI_API_KEY` mounted exclusively from Google Secret Manager via least-privilege `finguard-run-sa@geminisprints26pnq-4906.iam.gserviceaccount.com`.
@@ -69,5 +75,7 @@ See [`docs/FINANCIAL_INTEGRATIONS.md`](./FINANCIAL_INTEGRATIONS.md) for full set
      - `finguard-ai-7697654769.asia-south1.run.app`
      - `finguard-ai-vupv2mmquq-el.a.run.app`
 2. **Publish Final `firestore.rules` in Firebase Console (`finguard-c7d39`):**
-   - Copy and publish [`firestore.rules`](../firestore.rules) (`request.auth.token.email_verified == true` + all 18 owner-only subcollections including `connections/{connectionId}`).
-3. **Optional External Sandbox Credentials:** Populate `GMAIL_OAUTH_CLIENT_ID` / `GMAIL_OAUTH_CLIENT_SECRET` / `OAUTH_TOKEN_ENCRYPTION_KEY` or `SETU_AA_CLIENT_ID` / `SETU_AA_CLIENT_SECRET` on Cloud Run to switch Gmail from `Disconnected` to `Live` and Setu AA from `Synthetic Sandbox Fixture` to `Setu Sandbox API`.
+   - Copy and publish [`firestore.rules`](../firestore.rules) (`request.auth.token.email_verified == true` + all 20 owner-only subcollections including `connections/{connectionId}`, `fcmDevices/{deviceId}`, and `notifications/{notificationId}`).
+3. **Grant Cross-Project FCM HTTP v1 IAM Binding on `finguard-c7d39` (Keyless Cloud Run Push):**
+   - In **Google Cloud Console (project `finguard-c7d39`) → IAM & Admin → IAM → Grant Access**, add principal `finguard-run-sa@geminisprints26pnq-4906.iam.gserviceaccount.com` with role **Firebase Cloud Messaging API Admin** (`roles/firebasemessaging.admin`). Until granted, `/api/notifications/send` honestly reports `status: "cross_project_iam_required"` and never fabricates cloud delivery.
+4. **Optional External Sandbox Credentials:** Populate `GMAIL_OAUTH_CLIENT_ID` / `GMAIL_OAUTH_CLIENT_SECRET` / `OAUTH_TOKEN_ENCRYPTION_KEY` or `SETU_AA_CLIENT_ID` / `SETU_AA_CLIENT_SECRET` on Cloud Run to switch Gmail from `Disconnected` to `Live` and Setu AA from `Synthetic Sandbox Fixture` to `Setu Sandbox API`.

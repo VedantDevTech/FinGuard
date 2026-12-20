@@ -52,6 +52,7 @@ import {
   verifyClaimedIncomingPayment,
 } from "@/features/security/engine/scam-and-qr-engine";
 import { AddTransactionModal } from "@/features/transactions/components/add-transaction-modal";
+import { FcmDevicesPreferencesCard } from "@/features/notifications/components/fcm-devices-preferences-card";
 import { cn } from "@/lib/utils";
 
 interface FinGuardShieldViewProps {
@@ -1292,6 +1293,12 @@ export function FinGuardShieldView({
                 </CardContent>
               </Card>
             </div>
+
+            {/* FCM HTTP v1 Web Push Devices & Privacy-Safe Lock-Screen Preferences */}
+            <FcmDevicesPreferencesCard
+              workspaceMode={workspaceMode}
+              personalDevices={ledger.fcmDevices ?? []}
+            />
 
             {/* Official Emergency Cybercrime Assistance */}
             <Card className="border-[#041335] bg-[#041335] text-white">

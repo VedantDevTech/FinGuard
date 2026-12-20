@@ -27,6 +27,10 @@ export async function GET() {
   );
 
   const geminiConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const fcmVapidConfigured = Boolean(
+    process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim() ||
+      process.env.FIREBASE_PUBLIC_VAPID_KEY?.trim()
+  );
 
   return NextResponse.json(
     {
@@ -38,6 +42,7 @@ export async function GET() {
         firebasePublicConfigured,
         firebaseTokenVerifierConfigured,
         geminiConfigured,
+        fcmVapidConfigured,
       },
     },
     {

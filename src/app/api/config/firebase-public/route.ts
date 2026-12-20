@@ -11,6 +11,7 @@ const publicFirebaseConfigSchema = z.object({
   storageBucket: z.string().optional(),
   messagingSenderId: z.string().optional(),
   appId: z.string().min(5),
+  vapidKey: z.string().min(20).optional(),
 });
 
 /**
@@ -46,6 +47,10 @@ export async function GET() {
       process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() ||
       process.env.FIREBASE_PUBLIC_APP_ID?.trim() ||
       "",
+    vapidKey:
+      process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim() ||
+      process.env.FIREBASE_PUBLIC_VAPID_KEY?.trim() ||
+      undefined,
   };
 
   const missingKeys: string[] = [];

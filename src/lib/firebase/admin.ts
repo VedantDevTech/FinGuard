@@ -10,6 +10,7 @@ import {
 } from "firebase-admin/app";
 import { getAuth, type Auth, type DecodedIdToken } from "firebase-admin/auth";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
+import { getMessaging, type Messaging } from "firebase-admin/messaging";
 
 if (typeof window !== "undefined") {
   throw new Error(
@@ -24,6 +25,7 @@ if (typeof window !== "undefined") {
  */
 export const FINGUARD_ADMIN_APP_NAME = "finguard-firebase-admin";
 export const FINGUARD_TOKEN_VERIFIER_APP_NAME = "finguard-firebase-token-verifier";
+export const FINGUARD_FCM_APP_NAME = "finguard-firebase-fcm-v1";
 
 export type FirebaseAdminAuthMode =
   | "service_account_json"
@@ -262,6 +264,79 @@ export function getFirebaseAdminDb(): Firestore | null {
 }
 
 /**
+ * Returns a Firebase Admin Messaging instance configured for FCM HTTP v1
+ * targeting the explicit Firebase project (`finguard-c7d39`).
+ *
+ * Supports:
+ * 1. Explicit service account credentials (`FIREBASE_SERVICE_ACCOUNT_JSON` / `FIREBASE_CLIENT_EMAIL`)
+ * 2. Cross-project Application Default Credentials (`FIREBASE_USE_ADC=true`, Cloud Run `K_SERVICE`,
+ *    or `GOOGLE_APPLICATION_CREDENTIALS`) pinned to `FIREBASE_PROJECT_ID` (`finguard-c7d39`).
+ */
+export function getFirebaseAdminMessaging(): {
+  messaging: Messaging | null;
+  projectId: string | null;
+  credentialSource:
+    | "admin_service_account"
+    | "cross_project_adc"
+    | "unconfigured";
+} {
+  const explicitProjectId = resolveExplicitFirebaseProjectId();
+  if (!explicitProjectId) {
+    return {
+      messaging: null,
+      projectId: null,
+      credentialSource: "unconfigured",
+    };
+  }
+
+  const fullApp = getFirebaseAdminApp();
+  if (fullApp) {
+    const adminStatus = getFirebaseAdminStatus();
+    return {
+      messaging: getMessaging(fullApp),
+      projectId: explicitProjectId,
+      credentialSource:
+        adminStatus.mode === "cross_project_adc"
+          ? "cross_project_adc"
+          : "admin_service_account",
+    };
+  }
+
+  // On Cloud Run (`K_SERVICE`) or when ADC is available, initialize dedicated FCM HTTP v1 app
+  // with explicit `projectId: finguard-c7d39` without altering `verifyFirebaseIdToken` behavior.
+  const canAttemptAdc = Boolean(
+    process.env.K_SERVICE?.trim() ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      process.env.FIREBASE_FCM_USE_ADC?.trim().toLowerCase() === "true"
+  );
+
+  if (!canAttemptAdc) {
+    return {
+      messaging: null,
+      projectId: explicitProjectId,
+      credentialSource: "unconfigured",
+    };
+  }
+
+  let fcmApp = getApps().find((a) => a.name === FINGUARD_FCM_APP_NAME);
+  if (!fcmApp) {
+    fcmApp = initializeApp(
+      {
+        credential: applicationDefault(),
+        projectId: explicitProjectId,
+      },
+      FINGUARD_FCM_APP_NAME
+    );
+  }
+
+  return {
+    messaging: getMessaging(fcmApp),
+    projectId: explicitProjectId,
+    credentialSource: "cross_project_adc",
+  };
+}
+
+/**
  * Verifies a client Firebase ID token cryptographically against the explicit
  * Firebase project (`finguard-c7d39`), never trusting a client-supplied UID.
  *
@@ -286,11 +361,23 @@ export async function verifyFirebaseIdToken(
 
   const fullAdminAuth = getFirebaseAdminAuth();
   if (fullAdminAuth) {
-    const decoded = await fullAdminAuth.verifyIdToken(cleanToken, true);
-    if (decoded.aud !== explicitProjectId) {
-      throw new Error("Firebase ID token audience mismatch.");
+    try {
+      const decoded = await fullAdminAuth.verifyIdToken(cleanToken, true);
+      if (decoded.aud !== explicitProjectId) {
+        throw new Error("Firebase ID token audience mismatch.");
+      }
+      return decoded;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      // If cross-project ADC lacks `firebaseauth.users.get` for revocation lookup,
+      // fall through to public JWKS RS256 verification rather than failing valid tokens.
+      if (
+        !msg.includes("PERMISSION_DENIED") &&
+        !msg.includes("insufficient-permission")
+      ) {
+        throw err;
+      }
     }
-    return decoded;
   }
 
   // Public JWKS RS256 verification pinned explicitly to FIREBASE_PROJECT_ID

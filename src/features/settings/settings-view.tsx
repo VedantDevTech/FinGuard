@@ -55,6 +55,7 @@ import {
   getDefaultDueDateIso,
   getOneYearTargetIso,
 } from "@/features/onboarding/default-draft";
+import { FcmDevicesPreferencesCard } from "@/features/notifications/components/fcm-devices-preferences-card";
 import {
   deleteUserBankAccountFromFirestore,
   deleteUserCreditCardFromFirestore,
@@ -640,6 +641,30 @@ export function SettingsView() {
             </form>
           </CardContent>
         </Card>
+
+        {/* 1B. Firebase Cloud Messaging (HTTP v1), Devices & 9 Granular Triggers */}
+        <FcmDevicesPreferencesCard
+          workspaceMode="personal"
+          personalDevices={ledger.fcmDevices ?? []}
+          onPersonalDevicesChange={(nextDevices) =>
+            setLedger({ ...ledger, fcmDevices: nextDevices })
+          }
+          personalPreferences={preferences.notifications}
+          onSavePersonalPreferences={async (nextNotifPrefs) => {
+            const nextPrefs = {
+              ...preferences,
+              notifications: nextNotifPrefs,
+              updatedAtIso: new Date().toISOString(),
+            };
+            setPreferences(nextPrefs);
+            await saveUserProfileAndPreferences(
+              user.uid,
+              { displayName, city },
+              nextPrefs,
+              ledger.config
+            );
+          }}
+        />
 
         {/* 2. Salary & Savings Protection */}
         <Card>

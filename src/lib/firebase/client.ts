@@ -7,6 +7,11 @@ import {
 } from "firebase/app";
 import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
+import {
+  getMessaging,
+  isSupported as isMessagingSupported,
+  type Messaging,
+} from "firebase/messaging";
 import { z } from "zod";
 
 const runtimePublicFirebaseSchema = z.object({
@@ -16,13 +21,16 @@ const runtimePublicFirebaseSchema = z.object({
   storageBucket: z.string().optional(),
   messagingSenderId: z.string().optional(),
   appId: z.string().min(5),
+  vapidKey: z.string().min(20).optional(),
 });
 
 interface FirebaseClientCache {
   app?: FirebaseApp;
   auth?: Auth;
   db?: Firestore;
+  messaging?: Messaging;
   runtimeOptions?: FirebaseOptions;
+  runtimeVapidKey?: string;
 }
 
 const globalForFirebaseClient = globalThis as typeof globalThis & {
@@ -87,7 +95,11 @@ export async function hydrateRuntimeFirebasePublicConfig(): Promise<boolean> {
     if (!validated.success) return false;
 
     const cache = globalForFirebaseClient.__finguardFirebaseClient ?? {};
-    cache.runtimeOptions = validated.data;
+    const { vapidKey, ...firebaseOpts } = validated.data;
+    cache.runtimeOptions = firebaseOpts;
+    if (vapidKey) {
+      cache.runtimeVapidKey = vapidKey;
+    }
     globalForFirebaseClient.__finguardFirebaseClient = cache;
     return checkIsFirebaseClientConfigured();
   } catch {
@@ -176,4 +188,48 @@ export function createGoogleProvider(): GoogleAuthProvider {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: "select_account" });
   return provider;
+}
+
+/**
+ * Returns the configured Firebase Web Push VAPID public key (RFC 8292 P-256 public key).
+ */
+export function getFirebaseClientVapidKey(): string | null {
+  const buildTimeKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim();
+  if (buildTimeKey) return buildTimeKey;
+  const runtimeKey =
+    globalForFirebaseClient.__finguardFirebaseClient?.runtimeVapidKey?.trim();
+  return runtimeKey || null;
+}
+
+/**
+ * Reusable browser-only Firebase Cloud Messaging singleton.
+ * Safely checks `isSupported()` before initializing so SSR and unsupported browsers never throw.
+ */
+export async function getFirebaseClientMessaging(): Promise<Messaging | null> {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  if (!checkIsFirebaseClientConfigured()) {
+    await hydrateRuntimeFirebasePublicConfig();
+  }
+  const app = getFirebaseClientApp();
+  if (!app) return null;
+
+  const cache = globalForFirebaseClient.__finguardFirebaseClient ?? {};
+  if (cache.messaging) {
+    return cache.messaging;
+  }
+
+  try {
+    const supported = await isMessagingSupported();
+    if (!supported) {
+      return null;
+    }
+    const messaging = getMessaging(app);
+    cache.messaging = messaging;
+    globalForFirebaseClient.__finguardFirebaseClient = cache;
+    return messaging;
+  } catch {
+    return null;
+  }
 }

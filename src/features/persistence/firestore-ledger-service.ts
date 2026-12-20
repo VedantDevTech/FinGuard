@@ -51,6 +51,10 @@ import type {
   FinancialConnectionRecord,
   NormalizedAaAccountPayload,
 } from "@/features/connections/types";
+import type {
+  FcmRegisteredDevice,
+  FinGuardNotificationItem,
+} from "@/features/notifications/types";
 import {
   confirmPendingInboxCredit,
   deleteImportedDataBySourceInLedger,
@@ -707,6 +711,8 @@ export async function loadUserFinancialWorkspace(
     secAlertsSnap,
     secPrefsSnap,
     connectionsSnap,
+    fcmDevicesSnap,
+    notificationsSnap,
   ] = await Promise.all([
     getDoc(doc(db, "users", uid)),
     getDoc(doc(db, "users", uid, "preferences", "main")),
@@ -724,6 +730,8 @@ export async function loadUserFinancialWorkspace(
     getDocs(collection(db, "users", uid, "securityAlerts")),
     getDoc(doc(db, "users", uid, "securityPreferences", "main")),
     getDocs(collection(db, "users", uid, "connections")),
+    getDocs(collection(db, "users", uid, "fcmDevices")).catch(() => null),
+    getDocs(collection(db, "users", uid, "notifications")).catch(() => null),
   ]);
 
   const profile = profileSnap.exists()
@@ -792,6 +800,18 @@ export async function loadUserFinancialWorkspace(
     (def) => storedConnMap.get(def.id) ?? def
   );
 
+  const fcmDevices = fcmDevicesSnap
+    ? fcmDevicesSnap.docs
+        .map((d) => d.data() as FcmRegisteredDevice)
+        .sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso))
+    : [];
+
+  const notifications = notificationsSnap
+    ? notificationsSnap.docs
+        .map((d) => d.data() as FinGuardNotificationItem)
+        .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso))
+    : [];
+
   const hasAnyFinancialData =
     accounts.some((a) => a.accountType !== "cash_wallet") ||
     obligations.length > 0 ||
@@ -819,6 +839,8 @@ export async function loadUserFinancialWorkspace(
       securityAlerts,
       securityPreferences,
       connections,
+      fcmDevices,
+      notifications,
     },
     hasAnyFinancialData,
   };
@@ -1853,4 +1875,83 @@ export async function deleteUserImportedDataBySourceInFirestore(
   }
   await batch.commit();
   return nextLedger;
+}
+
+export async function upsertUserFcmDeviceInFirestore(
+  authUid: string,
+  device: FcmRegisteredDevice
+): Promise<void> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  await setDoc(
+    doc(db, "users", uid, "fcmDevices", device.deviceId),
+    sanitizeForFirestore({
+      ...device,
+      updatedAtIso: nowIso,
+      lastSeenAtIso: nowIso,
+    }),
+    { merge: true }
+  );
+}
+
+export async function deleteUserFcmDeviceFromFirestore(
+  authUid: string,
+  deviceId: string
+): Promise<void> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  await deleteDoc(doc(db, "users", uid, "fcmDevices", deviceId));
+}
+
+export async function upsertUserNotificationsInFirestore(
+  authUid: string,
+  items: FinGuardNotificationItem[]
+): Promise<void> {
+  if (items.length === 0) return;
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const batch = writeBatch(db);
+  for (const item of items.slice(0, 50)) {
+    batch.set(
+      doc(db, "users", uid, "notifications", item.id),
+      sanitizeForFirestore(item),
+      { merge: true }
+    );
+  }
+  await batch.commit();
+}
+
+export async function markUserNotificationsReadInFirestore(
+  authUid: string,
+  notificationIds: string[]
+): Promise<string> {
+  const nowIso = new Date().toISOString();
+  if (notificationIds.length === 0) return nowIso;
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const batch = writeBatch(db);
+  for (const id of notificationIds.slice(0, 100)) {
+    batch.set(
+      doc(db, "users", uid, "notifications", id),
+      { readAtIso: nowIso, updatedAtIso: nowIso },
+      { merge: true }
+    );
+  }
+  await batch.commit();
+  return nowIso;
+}
+
+export async function clearUserNotificationsInFirestore(
+  authUid: string,
+  notificationIds: string[]
+): Promise<void> {
+  if (notificationIds.length === 0) return;
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const batch = writeBatch(db);
+  for (const id of notificationIds.slice(0, 100)) {
+    batch.delete(doc(db, "users", uid, "notifications", id));
+  }
+  await batch.commit();
 }

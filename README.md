@@ -19,7 +19,7 @@
 Visible bank balances can be misleading when rent, EMIs, utilities, credit card statement dues, and emergency savings share the same liquid accounts—and fragmented SMS, email, and UPI alerts make duplicate deductions and payment scams difficult to catch. **FinGuard AI**:
 - Consolidates multi-bank balances and computes deterministic integer-paise **Safe-to-Spend** and daily allowances.
 - Reconciles pasted Indian bank SMS, transaction emails, UPI alerts, receipts, QR codes, and CSV/XLSX/PDF statements in the **Multi-Source Financial Inbox (`/inbox`)** so a single payment arriving from 3 channels is counted **once**, while unverified salary/credit texts never inflate balances prematurely.
-- Protects users via **FinGuard Shield (`/security`)** with live server-side **Google Gemini (`gemini-helium`) scam & screenshot detection**, **Fake Money-Received verification**, **local browser UPI QR decoding (`jsQR`)**, configurable behavioral risk thresholds, and direct **`1930`** National Cybercrime Helpline emergency guidance.
+- Protects users via **FinGuard Shield (`/security`)** with live server-side **Google Gemini (`gemini-helium`) scam & screenshot detection**, **Fake Money-Received verification**, **local browser UPI QR decoding (`jsQR`)**, configurable **Sleep Guard** behavioral risk thresholds, **Firebase Cloud Messaging (FCM HTTP v1)** privacy-safe Web Push notifications, and direct **`1930`** National Cybercrime Helpline emergency guidance.
 - Secures personal data with **Firebase Google Authentication** and owner-isolated **Cloud Firestore** (`finguard-c7d39`).
 
 > **Important Disclosure:** FinGuard AI never requests bank passwords, PDF passwords, UPI PINs, OTPs, CVVs, or full card/account numbers, never claims an account is 100% safe, never claims to physically block external UPI/banking apps, and never claims unauthorized background SMS, Gmail, or live bank API access. Messages containing OTPs are automatically excluded from external AI processing, and raw SMS/email texts are never permanently stored.
@@ -54,10 +54,10 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 
 - **Framework:** Next.js 15 (App Router, `output: "standalone"` for Google Cloud Run)
 - **Language:** TypeScript (strict mode + integer paise arithmetic, `₹1 = 100 paise`)
-- **Authentication & Database:** Firebase Authentication (Email/Password + Google OAuth, mandatory email verification & cross-provider `linkWithCredential`) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
+- **Authentication, Push & Database:** Firebase Authentication (Email/Password + Google OAuth, mandatory email verification & cross-provider `linkWithCredential`), **Firebase Cloud Messaging HTTP v1** (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `/firebase-messaging-sw.js`, privacy-safe lock-screen scrubbing) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
 - **Multi-Source Ingestion & Security:** Deterministic Indian SMS/Email/UPI parser, `jsQR` (local UPI QR decoding), `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` structured scam/categorization/vision endpoints
 - **UI & Visualizations:** React 19, Tailwind CSS v4, Radix UI / shadcn primitives, Lucide Icons, Framer Motion, Recharts
-- **Validation & Testing:** Zod v4, Vitest (**78 automated tests across 10 suites**, including all Phase 1–4B financial, auth, salary-cycle, and 5-source integration acceptance suites)
+- **Validation & Testing:** Zod v4, Vitest (**83 automated tests across 11 suites**, including all Phase 1–4B financial, auth, salary-cycle, FCM privacy/deduplication, and 5-source integration acceptance suites)
 
 ---
 
@@ -88,7 +88,7 @@ The following roadmap capabilities are **planned** (never claimed as currently l
 npm install
 cp .env.example .env.local   # Populate Firebase & GEMINI_API_KEY values
 npm run dev                  # Start at http://localhost:3000
-npm test                     # Run all 78 Vitest automated tests
+npm test                     # Run all 83 Vitest automated tests
 npm run typecheck            # Run strict TypeScript verification
 npm run lint                 # Run ESLint (0 errors, 0 warnings)
 npm run build                # Build standalone Google Cloud Run bundle

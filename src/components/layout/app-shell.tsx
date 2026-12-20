@@ -20,6 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AuthProfile } from "@/features/auth/auth-context";
+import { NotificationBellCenter } from "@/features/notifications/components/notification-bell-center";
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -162,6 +163,8 @@ export function AppShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <NotificationBellCenter workspaceMode={workspaceMode} />
+
               {workspaceMode === "demo" && onResetDemo && (
                 <Button
                   type="button"

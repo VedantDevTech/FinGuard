@@ -21,6 +21,8 @@ steps:
       - "--build-arg"
       - "NEXT_PUBLIC_FIREBASE_APP_ID=${_NEXT_PUBLIC_FIREBASE_APP_ID}"
       - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_VAPID_KEY=${_NEXT_PUBLIC_FIREBASE_VAPID_KEY}"
+      - "--build-arg"
       - "NEXT_PUBLIC_APP_NAME=${_NEXT_PUBLIC_APP_NAME}"
       - "--build-arg"
       - "NEXT_PUBLIC_APP_URL=${_NEXT_PUBLIC_APP_URL}"
@@ -34,6 +36,7 @@ substitutions:
   _NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "finguard-c7d39.firebasestorage.app"
   _NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "653041305906"
   _NEXT_PUBLIC_FIREBASE_APP_ID: ""
+  _NEXT_PUBLIC_FIREBASE_VAPID_KEY: ""
   _NEXT_PUBLIC_APP_NAME: "FinGuard AI"
   _NEXT_PUBLIC_APP_URL: ""
 options:

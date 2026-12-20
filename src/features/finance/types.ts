@@ -1,6 +1,10 @@
 import type { Paise } from "./currency";
 import type { FinancialConnectionRecord } from "@/features/connections/types";
 import type {
+  FcmRegisteredDevice,
+  FinGuardNotificationItem,
+} from "@/features/notifications/types";
+import type {
   FinancialInboxItem,
   SecurityAlertNotification,
   SecurityPreferences,
@@ -422,6 +426,19 @@ export interface NotificationPreferences {
   shortfallAlerts: boolean;
   unusualSpendAlerts: boolean;
   weeklyDigest: boolean;
+  /** Master Web Push / FCM toggle (opt-in with explicit browser consent) */
+  pushEnabled?: boolean;
+  /** Mask sensitive amounts and merchants on OS lock screens (enabled by default) */
+  privacyLockScreenMasking?: boolean;
+  suspiciousTransactions?: boolean;
+  midnightActivity?: boolean;
+  largeUnusualPayments?: boolean;
+  fraudAndPhishing?: boolean;
+  lowSafeToSpend?: boolean;
+  salaryCredits?: boolean;
+  emiAndCardDues?: boolean;
+  savingsGoalProgress?: boolean;
+  upcomingRecurringBills?: boolean;
 }
 
 export interface UserPreferences {
@@ -451,6 +468,8 @@ export interface FinancialLedgerState {
   securityAlerts?: SecurityAlertNotification[];
   securityPreferences?: SecurityPreferences;
   connections?: FinancialConnectionRecord[];
+  notifications?: FinGuardNotificationItem[];
+  fcmDevices?: FcmRegisteredDevice[];
 }
 
 export interface SafeToSpendBreakdown {

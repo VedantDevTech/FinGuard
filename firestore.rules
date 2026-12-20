@@ -181,6 +181,28 @@ service cloud.firestore {
       match /connections/{connectionId} {
         allow read, write: if isOwner(userId);
       }
+
+      // User-Isolated FCM Registered Devices (strictly owner-only)
+      match /fcmDevices/{deviceId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.deviceId, 120)
+          && isValidShortString(request.resource.data.deviceLabel, 120)
+          && request.resource.data.enabled is bool
+          && hasAuditTimestamps();
+        allow delete: if isOwner(userId);
+      }
+
+      // User-Isolated Notification History & Unread Tracking (strictly owner-only)
+      match /notifications/{notificationId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.dedupeKey, 160)
+          && isValidShortString(request.resource.data.category, 60)
+          && isValidShortString(request.resource.data.lockScreenTitle, 140)
+          && isValidShortString(request.resource.data.lockScreenBody, 280);
+        allow delete: if isOwner(userId);
+      }
     }
 
     // Default deny-all rule for every other path

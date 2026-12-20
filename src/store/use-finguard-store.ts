@@ -25,8 +25,17 @@ import type {
   EssentialObligation,
   FinancialLedgerState,
   MerchantMemoryRule,
+  NotificationPreferences,
   RecurringPaymentCandidate,
 } from "@/features/finance/types";
+import {
+  buildDefaultNotificationPreferences,
+  deriveNotificationsFromLedger,
+} from "@/features/notifications/engine/notification-engine";
+import type {
+  FcmRegisteredDevice,
+  FinGuardNotificationItem,
+} from "@/features/notifications/types";
 import {
   confirmPendingInboxCredit,
   deleteImportedDataBySourceInLedger,
@@ -99,6 +108,15 @@ interface FinGuardStoreState {
     transactionId: string,
     decision: "confirmed_safe" | "marked_suspicious" | "dismissed"
   ) => void;
+  demoNotificationPreferences: NotificationPreferences;
+  updateDemoNotificationPreferences: (prefs: NotificationPreferences) => void;
+  syncDemoNotifications: () => void;
+  prependDemoNotification: (item: FinGuardNotificationItem) => void;
+  markDemoNotificationRead: (notificationId: string) => void;
+  markAllDemoNotificationsRead: () => void;
+  clearDemoNotifications: () => void;
+  upsertDemoFcmDevice: (device: FcmRegisteredDevice) => void;
+  removeDemoFcmDevice: (deviceId: string) => void;
   resetDemoData: () => void;
 }
 
@@ -108,6 +126,7 @@ export const useFinGuardStore = create<FinGuardStoreState>()(
   persist(
     (set) => ({
       ledger: createInitialDemoLedgerState(),
+      demoNotificationPreferences: buildDefaultNotificationPreferences(),
       hasHydrated: false,
       setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
 
@@ -291,15 +310,113 @@ export const useFinGuardStore = create<FinGuardStoreState>()(
           ),
         })),
 
+      updateDemoNotificationPreferences: (prefs) =>
+        set({ demoNotificationPreferences: prefs }),
+
+      syncDemoNotifications: () =>
+        set((state) => {
+          const { mergedNotifications, newlyGenerated } =
+            deriveNotificationsFromLedger({
+              ledger: state.ledger,
+              existingNotifications: state.ledger.notifications ?? [],
+              preferences: state.demoNotificationPreferences,
+              workspaceMode: "demo",
+            });
+          if (newlyGenerated.length === 0) return state;
+          return {
+            ledger: {
+              ...state.ledger,
+              notifications: mergedNotifications,
+            },
+          };
+        }),
+
+      prependDemoNotification: (item) =>
+        set((state) => {
+          const existing = state.ledger.notifications ?? [];
+          if (existing.some((n) => n.dedupeKey === item.dedupeKey)) {
+            return state;
+          }
+          return {
+            ledger: {
+              ...state.ledger,
+              notifications: [item, ...existing],
+            },
+          };
+        }),
+
+      markDemoNotificationRead: (notificationId) =>
+        set((state) => {
+          const nowIso = new Date().toISOString();
+          return {
+            ledger: {
+              ...state.ledger,
+              notifications: (state.ledger.notifications ?? []).map((n) =>
+                n.id === notificationId && !n.readAtIso
+                  ? { ...n, readAtIso: nowIso }
+                  : n
+              ),
+            },
+          };
+        }),
+
+      markAllDemoNotificationsRead: () =>
+        set((state) => {
+          const nowIso = new Date().toISOString();
+          return {
+            ledger: {
+              ...state.ledger,
+              notifications: (state.ledger.notifications ?? []).map((n) =>
+                n.readAtIso ? n : { ...n, readAtIso: nowIso }
+              ),
+            },
+          };
+        }),
+
+      clearDemoNotifications: () =>
+        set((state) => ({
+          ledger: {
+            ...state.ledger,
+            notifications: [],
+          },
+        })),
+
+      upsertDemoFcmDevice: (device) =>
+        set((state) => {
+          const existing = (state.ledger.fcmDevices ?? []).filter(
+            (d) => d.deviceId !== device.deviceId
+          );
+          return {
+            ledger: {
+              ...state.ledger,
+              fcmDevices: [device, ...existing],
+            },
+          };
+        }),
+
+      removeDemoFcmDevice: (deviceId) =>
+        set((state) => ({
+          ledger: {
+            ...state.ledger,
+            fcmDevices: (state.ledger.fcmDevices ?? []).filter(
+              (d) => d.deviceId !== deviceId
+            ),
+          },
+        })),
+
       resetDemoData: () =>
         set({
           ledger: createInitialDemoLedgerState(),
+          demoNotificationPreferences: buildDefaultNotificationPreferences(),
         }),
     }),
     {
       name: FINGUARD_STORAGE_KEY,
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ ledger: state.ledger }),
+      partialize: (state) => ({
+        ledger: state.ledger,
+        demoNotificationPreferences: state.demoNotificationPreferences,
+      }),
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

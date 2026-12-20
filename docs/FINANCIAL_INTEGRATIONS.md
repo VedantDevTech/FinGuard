@@ -94,6 +94,15 @@ Gmail synchronization is intentionally decoupled from Firebase Google Sign-In so
 2. Register `ai.finguard.companion` in Firebase Console (`finguard-c7d39`) and place `google-services.json` in `mobile-android/app/` (excluded via `.gitignore`).
 3. Verify `FINGUARD_API_BASE_URL` in `mobile-android/app/build.gradle.kts` points to your deployed Cloud Run URL (`https://finguard-ai-7697654769.asia-south1.run.app`).
 
+### D. Firebase Cloud Messaging (HTTP v1) Cross-Project Web Push Setup
+FinGuard AI uses **Firebase Cloud Messaging HTTP v1** (`https://fcm.googleapis.com/v1/projects/finguard-c7d39/messages:send` via `firebase-admin/messaging`) with explicit browser consent, `/public/firebase-messaging-sw.js`, deterministic `dedupeKey` deduplication, and strict lock-screen privacy scrubbing (zero rupee balances, card/account digits, OTPs, or UPI handles on OS lock screens).
+
+1. **Client VAPID Public Key** (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`):
+   - Configured in `.env.local`, `Dockerfile`, `cloudbuild.yaml`, and `/api/config/firebase-public`.
+2. **Cross-Project Cloud Run Keyless IAM (`geminisprints26pnq-4906` → `finguard-c7d39`)**:
+   - Because Cloud Run executes as `finguard-run-sa@geminisprints26pnq-4906.iam.gserviceaccount.com` while Firebase lives in `finguard-c7d39`, grant ONLY the narrow **Firebase Cloud Messaging API Admin** role (`roles/firebasemessaging.admin`) on project `finguard-c7d39` to `finguard-run-sa@geminisprints26pnq-4906.iam.gserviceaccount.com` in **Google Cloud Console → IAM & Admin → IAM** (project `finguard-c7d39`) — zero downloadable service account private keys required.
+   - Until that cross-project IAM binding is granted, `POST /api/notifications/send` transparently reports `status: "cross_project_iam_required"` and never fabricates cloud delivery, while allowing verified local Service Worker (`/firebase-messaging-sw.js`) lock-screen previews.
+
 ---
 
 ## 4. Remaining External Regulatory & Platform Dependencies
@@ -107,7 +116,7 @@ Gmail synchronization is intentionally decoupled from Firebase Google Sign-In so
 
 ## 5. Automated Acceptance Verification Results
 
-Verified by `npm test` (**78 / 78 passing tests across 10 Vitest suites**, including `src/features/connections/__tests__/phase4b-integrations-acceptance.test.ts`):
+Verified by `npm test` (**83 / 83 passing tests across 11 Vitest suites**, including `src/features/connections/__tests__/phase4b-integrations-acceptance.test.ts` and `src/features/notifications/__tests__/fcm-notifications-and-privacy.test.ts`):
 - ✅ **Scenario 1**: One `₹450` Swiggy purchase across **5 sources** (PhonePe notification, HDFC SMS, Gmail alert, Swiggy receipt, Setu AA feed) creates **1 canonical transaction** (`supportingEvidenceCount = 5`) and deducts `₹450` once (`₹20,000` → `₹19,550`), while refusing to merge same-amount/same-time payments to different merchants.
 - ✅ **Scenario 2**: Two genuine `₹20` tea purchases (`RAMESH ENTERPRISES`) remain separate canonical transactions.
 - ✅ **Scenario 3**: Fake/spoofed and unverified `₹1,00,000` salary emails never increase verified available balance or Safe-to-Spend.
@@ -116,3 +125,4 @@ Verified by `npm test` (**78 / 78 passing tests across 10 Vitest suites**, inclu
 - ✅ **Scenario 6**: Credit card repayments settle card dues without duplicating monthly consumption expenses.
 - ✅ **Scenario 7**: Disconnecting/revoking a source (`disconnected` / `REVOKED`) immediately stops future synchronization (`HTTP 409`).
 - ✅ **Scenario 8**: Strict cross-user isolation enforced across client services, server Firebase ID token guards (`email_verified == true`), AES-256-GCM token encryption, and `firestore.rules`.
+- ✅ **FCM Privacy & 9-Category Suite (`5/5` tests)**: Lock-screen scrubbing strips all `₹`/`INR` figures, 4+ digit numbers/OTPs, account endings, and UPI handles; all 9 financial/security triggers evaluate deterministically with zero duplicate notifications; owner-only `fcmDevices` and `notifications` rules verified in `firestore.rules`.

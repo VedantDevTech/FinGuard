@@ -114,12 +114,17 @@ docs/
 └── IMPLEMENTATION_REPORT.md               # Complete milestone, test, audit & Cloud Run verification log
 public/
 ├── finguard-logo.png                      # Official F-Shield transparent square logo
+├── firebase-messaging-sw.js               # Privacy-safe FCM Web Push Service Worker (zero keys in file)
 └── samples/                               # 7 clearly labeled fictional sample CSV/PDF/PNG/QR files
 src/
 ├── app/
 │   ├── api/
 │   │   ├── auth/session/route.ts          # Server Firebase ID token verification endpoint
+│   │   ├── config/firebase-public/route.ts# Runtime Zod-validated public Firebase + VAPID config endpoint
+│   │   ├── connections/                   # Gmail OAuth v1, Setu AA v2 Sandbox & Android companion routes
+│   │   ├── health/route.ts                # Secret-free Cloud Run health & capability probe
 │   │   ├── insights/route.ts              # Server-only Gemini financial insight route
+│   │   ├── notifications/                 # FCM HTTP v1 token registration (/token) & push dispatch (/send)
 │   │   ├── security/scan-message/route.ts # Rate-limited, OTP-safe Gemini scam & screenshot scanner
 │   │   └── transactions/
 │   │       ├── categorize/route.ts        # Consent-gated PII-redacted Gemini categorizer
@@ -138,12 +143,14 @@ src/
 │   └── page.tsx                           # Production SaaS Landing Page (/)
 ├── features/
 │   ├── auth/                              # AuthProvider, cross-provider linking, password strength & auth split UI
+│   ├── connections/                       # Connections Center, Gmail OAuth v1, Setu AA v2 & Direct Bank types
 │   ├── finance/                           # Integer-paise Safe-to-Spend engine & ledger mutations
 │   ├── inbox/                             # SMS/email/UPI parser, multi-source reconciler, source adapters, 8 Jury scenarios & 15 Phase 3.5 tests
-│   ├── security/                          # FinGuard Shield UI, scam/fake-credit/jsQR engines & adaptive risk engine
+│   ├── notifications/                     # FCM HTTP v1 server dispatcher, 9-category privacy engine, Bell Center & Device Manager
+│   ├── security/                          # FinGuard Shield UI, Sleep Guard, scam/fake-credit/jsQR engines & adaptive risk engine
 │   ├── transactions/                      # 6-step statement/receipt wizard, merchant memory, recurring & behavioral analytics
-│   ├── persistence/                       # Firestore CRUD/batch service across 17 user-isolated collections
-│   └── settings/                          # Profile, financial preferences & Data Source Connection Centre
+│   ├── persistence/                       # Firestore CRUD/batch service across 20 user-isolated collections
+│   └── settings/                          # Profile, FCM devices/preferences & Data Source Connection Centre
 └── lib/firebase/                          # HMR-safe Firebase client & cross-project Admin token verifier
 ```
 
