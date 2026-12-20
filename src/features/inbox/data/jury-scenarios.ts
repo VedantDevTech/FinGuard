@@ -27,7 +27,7 @@ export const FICTIONAL_JURY_SCENARIOS: JuryDemoScenario[] = [
     id: "scenario-1-salary",
     numberLabel: "Scenario 01",
     title: "₹1,00,000 Next-Cycle Salary Received (Held Until Confirmed)",
-    subtitle: "Fictional Jan 2027 NEFT salary SMS — reserves new cycle bills & savings once upon confirmation",
+    subtitle: "Fictional Jan 2027 NEFT salary SMS — carries forward unpaid Dec arrears & reserves Jan bills/goal once",
     categoryBadge: "Income",
     kind: "inbox_messages",
     messages: [

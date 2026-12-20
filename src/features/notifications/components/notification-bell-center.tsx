@@ -564,7 +564,7 @@ export function NotificationBellCenter({
             <div
               role="dialog"
               aria-label="FinGuard Notification Center"
-              className="fixed inset-x-3 top-16 z-50 flex max-h-[82vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-108"
+              className="fixed inset-x-3 top-16 z-50 flex max-h-[82vh] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl md:absolute md:inset-x-auto md:right-0 md:top-11 md:w-104"
             >
               {/* Top Header */}
               <div className="border-b border-slate-100 bg-[#F7F9FC] px-4 py-3">

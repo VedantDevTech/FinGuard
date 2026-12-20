@@ -100,16 +100,19 @@ const NINE_GRANULAR_TOGGLES = [
   },
 ] as const;
 
+const EMPTY_DEVICES: FcmRegisteredDevice[] = [];
+
 export function FcmDevicesPreferencesCard({
   workspaceMode,
-  personalDevices = [],
+  personalDevices = EMPTY_DEVICES,
   onPersonalDevicesChange,
   personalPreferences,
   onSavePersonalPreferences,
 }: FcmDevicesPreferencesCardProps) {
   const { user, getIdToken } = useAuth();
 
-  const demoDevices = useFinGuardStore((s) => s.ledger.fcmDevices ?? []);
+  const rawDemoDevices = useFinGuardStore((s) => s.ledger.fcmDevices);
+  const demoDevices = rawDemoDevices ?? EMPTY_DEVICES;
   const upsertDemoFcmDevice = useFinGuardStore((s) => s.upsertDemoFcmDevice);
   const removeDemoFcmDevice = useFinGuardStore((s) => s.removeDemoFcmDevice);
   const prependDemoNotification = useFinGuardStore(

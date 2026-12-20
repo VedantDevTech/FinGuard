@@ -41,9 +41,16 @@ export function getGmailOAuthReadiness(originFallback = "http://localhost:3000")
   const clientId = process.env.GMAIL_OAUTH_CLIENT_ID?.trim() ?? "";
   const clientSecret = process.env.GMAIL_OAUTH_CLIENT_SECRET?.trim() ?? "";
   const encKey = process.env.OAUTH_TOKEN_ENCRYPTION_KEY?.trim() ?? "";
+  const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "";
+  const safeBaseOrigin =
+    !originFallback.includes("0.0.0.0") && !originFallback.includes("localhost")
+      ? originFallback
+      : configuredAppUrl && !configuredAppUrl.includes("0.0.0.0")
+        ? configuredAppUrl
+        : originFallback;
   const redirectUri =
     process.env.GMAIL_OAUTH_REDIRECT_URI?.trim() ||
-    `${originFallback.replace(/\/$/, "")}/api/connections/gmail/callback`;
+    `${safeBaseOrigin.replace(/\/$/, "")}/api/connections/gmail/callback`;
 
   const missingEnvVars: string[] = [];
   if (!clientId) missingEnvVars.push("GMAIL_OAUTH_CLIENT_ID");

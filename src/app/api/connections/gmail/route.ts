@@ -11,8 +11,17 @@ import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function resolvePublicOrigin(request: Request): string {
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  if (fwdHost && !fwdHost.includes("0.0.0.0")) {
+    return `${fwdProto}://${fwdHost}`;
+  }
+  return new URL(request.url).origin;
+}
+
 export async function GET(request: Request) {
-  const origin = new URL(request.url).origin;
+  const origin = resolvePublicOrigin(request);
   const readiness = getGmailOAuthReadiness(origin);
   const verifiedUser = await requireVerifiedAuthUser(request);
 
@@ -37,7 +46,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const origin = new URL(request.url).origin;
+  const origin = resolvePublicOrigin(request);
   let body: { action?: string } = {};
   try {
     body = (await request.json()) as { action?: string };

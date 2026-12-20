@@ -44,6 +44,14 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png", sizes: "128x128" },
+    ],
+    shortcut: ["/favicon.ico"],
+    apple: [{ url: "/finguard-logo.png" }],
+  },
 };
 
 export default function RootLayout({
