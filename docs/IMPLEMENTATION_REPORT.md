@@ -21,7 +21,8 @@
 | **Auth Enhancement** | ✅ Verified | `0188758618c52aaf7fb1150cfb9443c2e9a4179b` | Dual-provider Email/Password + Google OAuth (`/login`, `/signup`, `/verify-email`, `/forgot-password`), password strength meter, `Remember me`, anti-enumeration reset & cross-provider `linkWithCredential` |
 | **Phase 4A** | ✅ Verified | `92aea30f4dffb6580972f3b9e1a841b7992c0e80` | Production `Dockerfile` + `/api/config/firebase-public` runtime fallback, strict `email_verified == true` across client/API/`firestore.rules` (blocking unverified Google tokens too), salary-cycle arrears & reservation rollover fix, `/api/health`, rate-limit + timeout guards, Secret Manager & Cloud Run deployment (`finguard-ai`) |
 | **Phase 4B** | ✅ Verified | `33d9e579829f5e3e0ddf560ff3ffde6e25e16394` | Financial Connections Center (`/connections`, `/demo/connections`), separate Gmail `gmail.readonly` OAuth 2.0 + AES-256-GCM token vault + incremental sync, Setu AA v2 Sandbox adapter + synthetic ReBIT fixtures, Direct Bank Partner interfaces, isolated Kotlin Android Companion (`mobile-android/`), 5-source corroboration, and configurable **Sleep Guard** |
-| **FCM HTTP v1** | ✅ Verified | *(Latest commit on `main`)* | Firebase Cloud Messaging HTTP v1 (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `/firebase-messaging-sw.js`, `/api/notifications/token`, `/api/notifications/send`), explicit browser consent, device manager, 9-category alert engine, lock-screen privacy scrubbing, deduplication, header Notification Bell Center + unread counter & Send Test Notification |
+| **FCM HTTP v1** | ✅ Verified | `147d8c29bb7ebe53c367881e06c2876d199bddad` | Firebase Cloud Messaging HTTP v1 (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `/firebase-messaging-sw.js`, `/api/notifications/token`, `/api/notifications/send`), explicit browser consent, device manager, 9-category alert engine, lock-screen privacy scrubbing, deduplication, header Notification Bell Center + unread counter & Send Test Notification |
+| **Standalone & Favicon Fix** | ✅ Verified | `29ba03862e815c53cda30ec0b50c1a73eba7ff26` | Resolved Node 22 `lru-cache@11.6.3` `module-sync` ESM standalone tracing (`Dockerfile` + `outputFileTracingIncludes`), multi-size `public/favicon.ico` (`HTTP 200`), Shield preferences selector fix & Cloud Run `x-forwarded-host` origin resolution (serving on `finguard-ai-00005-cs8`) |
 
 ---
 
@@ -62,9 +63,10 @@ See [`docs/FINANCIAL_INTEGRATIONS.md`](./FINANCIAL_INTEGRATIONS.md) for full set
 - **Vitest Automated Tests (`npm test`):** **✅ 83 / 83 Passed across 11 suites** (up from 64 baseline; includes 6 Phase 4A salary-cycle/production tests, all 8 Phase 4B multi-source & security acceptance tests, and 5 FCM HTTP v1 privacy/deduplication/rules tests).
 - **TypeScript (`npm run typecheck`) & ESLint (`npm run lint`):** **✅ 0 Errors, 0 Warnings**.
 - **Standalone Production Build (`npm run build`):** **✅ Passed** (`21` static pages + `13` dynamic API routes).
-- **Google Cloud Run Deployment (`finguard-ai`, `geminisprints26pnq-4906`, `asia-south1`):**
+- **Google Cloud Run Deployment (`finguard-ai`, `geminisprints26pnq-4906`, `asia-south1`, Revision `finguard-ai-00005-cs8`):**
   - Port `8080` (`0.0.0.0`), `min-instances=0`, `max-instances=3`, `1 GiB` RAM, `1` vCPU.
   - `GEMINI_API_KEY` mounted exclusively from Google Secret Manager via least-privilege `finguard-run-sa@geminisprints26pnq-4906.iam.gserviceaccount.com`.
+  - Live verified across all 13 `/api/*` routes, `/favicon.ico` (`HTTP 200`), `/firebase-messaging-sw.js` (`HTTP 200`), `unpdf` PDF extraction, and live `gemini-helium` scam & receipt vision inference with zero runtime `MODULE_NOT_FOUND` or `5xx` errors.
 
 ---
 
