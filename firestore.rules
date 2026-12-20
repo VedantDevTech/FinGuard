@@ -108,6 +108,36 @@ service cloud.firestore {
       match /preferences/{prefId} {
         allow read, write: if isOwner(userId);
       }
+
+      // Statement Import Audit Summaries (metadata only — never raw statement files)
+      match /imports/{importId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.fileName, 180)
+          && request.resource.data.importedCount is int
+          && request.resource.data.netBalanceAdjustmentPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // Personalized Merchant Memory Rules (strictly isolated per user)
+      match /merchantRules/{ruleId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.merchantPattern, 120)
+          && isValidShortString(request.resource.data.detailedCategory, 50)
+          && request.resource.data.enabled is bool;
+        allow delete: if isOwner(userId);
+      }
+
+      // Explainable Transaction Risk Alerts
+      match /riskAlerts/{alertId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // Detected Recurring Payment Candidates
+      match /recurringCandidates/{candidateId} {
+        allow read, write: if isOwner(userId);
+      }
     }
 
     // Default deny-all rule for every other path

@@ -77,6 +77,10 @@ const ACTIVE_ITEMS: ActiveNavItem[] = [
     id: "transactions",
     label: "Transactions",
     icon: ArrowLeftRight,
+    badge: "Import",
+    badgeTone: "emerald",
+    actionType: "route",
+    href: "/transactions",
   },
   {
     id: "budget",
@@ -168,7 +172,11 @@ export function SidebarNav({
   const handleItemClick = (item: ActiveNavItem) => {
     if (item.actionType === "route" && item.href) {
       onSelectSection(item.id);
-      router.push(item.href);
+      const resolvedHref =
+        item.id === "transactions" && workspaceMode === "demo"
+          ? "/demo/transactions"
+          : item.href;
+      router.push(resolvedHref);
       onNavigateComplete?.();
       return;
     }
@@ -179,11 +187,11 @@ export function SidebarNav({
       return;
     }
 
-    // If currently on /settings and clicking a dashboard section, navigate back to /dashboard
-    if (activeSection === "settings" && workspaceMode === "personal") {
-      const hash =
-        item.id === "overview" ? "" : `#section-${item.id}`;
-      router.push(`/dashboard${hash}`);
+    // If currently on a dedicated sub-route (/settings, /transactions, /demo/transactions), navigate back to the overview route
+    if (activeSection === "settings" || activeSection === "transactions") {
+      const baseHref = workspaceMode === "personal" ? "/dashboard" : "/demo";
+      const hash = item.id === "overview" ? "" : `#section-${item.id}`;
+      router.push(`${baseHref}${hash}`);
       onNavigateComplete?.();
       return;
     }

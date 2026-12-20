@@ -387,6 +387,7 @@ export function PersonalizedDashboardView() {
                   creditCards={ledger.creditCards}
                   onOpenAddTransaction={() => setAddTxnOpen(true)}
                   onReviewRisk={(id, dec) => void handleRiskReview(id, dec)}
+                  transactionsWorkspaceHref="/transactions"
                 />
               </div>
             </div>

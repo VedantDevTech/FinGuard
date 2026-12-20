@@ -31,6 +31,7 @@ import {
   getFirebaseAdminStatus,
   resolveExplicitFirebaseProjectId,
 } from "../admin";
+import { validateFinGuardEnvironment } from "../../env-validation";
 import {
   checkIsFirebaseClientConfigured,
   getFirebaseClientApp,
@@ -122,5 +123,34 @@ describe("Firebase Client & Cross-Project Admin Configuration", () => {
       }),
       FINGUARD_ADMIN_APP_NAME
     );
+  });
+
+  it("Validates required environment variable names without exposing values and detects cross-project separation", () => {
+    const sampleEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "development",
+      NEXT_PUBLIC_FIREBASE_API_KEY: "test-key",
+      NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "finguard-c7d39.firebaseapp.com",
+      NEXT_PUBLIC_FIREBASE_PROJECT_ID: "finguard-c7d39",
+      NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "finguard-c7d39.firebasestorage.app",
+      NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "653041305906",
+      NEXT_PUBLIC_FIREBASE_APP_ID: "1:653041305906:web:test",
+      FIREBASE_PROJECT_ID: "finguard-c7d39",
+      GEMINI_API_KEY: "AQ.test-key",
+      GEMINI_MODEL: "gemini-helium",
+      GOOGLE_CLOUD_PROJECT: "geminisprints26pnq-4906",
+      GOOGLE_CLOUD_REGION: "asia-south1",
+      NEXT_PUBLIC_APP_NAME: "FinGuard AI",
+      NEXT_PUBLIC_APP_URL: "http://localhost:3000",
+    };
+
+    const report = validateFinGuardEnvironment(sampleEnv);
+    expect(report.valid).toBe(true);
+    expect(report.missingRequiredKeys).toEqual([]);
+    expect(report.crossProjectSeparationActive).toBe(true);
+    expect(report.missingOptionalServerKeys).toEqual([
+      "FIREBASE_SERVICE_ACCOUNT_JSON",
+      "FIREBASE_CLIENT_EMAIL",
+      "FIREBASE_PRIVATE_KEY",
+    ]);
   });
 });

@@ -1,0 +1,46 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>
+endobj
+5 0 obj
+<< /Length 960 >>
+stream
+BT
+/F1 10 Tf
+36 750 Td
+16 TL
+(FICTIONAL SYNTHETIC BANK STATEMENT - FINGUARD AI JURY DEMO ONLY) Tj T*
+(HDFC Bank - Account XXXXXXXX4821 \(Synthetic Data - Not Real Banking\)) Tj T*
+(Date         Description                                      Amount       Balance) Tj T*
+(02/12/2026   NEFT CR INFOSYS DEMO SALARY CREDIT               1,15,000.00 CR  2,15,000.00) Tj T*
+(03/12/2026   UPI-RAJESH SHARMA LANDLORD-HOUSE RENT            25,000.00 DR    1,90,000.00) Tj T*
+(05/12/2026   NACH-DR-BAJAJ FINANCE LOAN EMI                   15,000.00 DR    1,75,000.00) Tj T*
+(07/12/2026   BBPS-BESCOM ELECTRICITY BILL                     2,480.00 DR     1,72,520.00) Tj T*
+(09/12/2026   UPI-RAMESH ENTERPRISES-MORNING TEA               20.00 DR        1,72,500.00) Tj T*
+(11/12/2026   UPI-SWIGGY FOOD DELIVERY DINNER                  540.00 DR       1,71,960.00) Tj T*
+(14/12/2026   ATM CASH WDL INDIRANAGAR BENGALURU               2,000.00 DR     1,69,960.00) Tj T*
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000309 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+1319
+%%EOF

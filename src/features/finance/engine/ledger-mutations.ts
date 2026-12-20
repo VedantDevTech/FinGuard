@@ -1,12 +1,20 @@
-import { OBLIGATION_TO_SPENDING_CATEGORY } from "../constants";
-import { rupeesToPaise } from "../currency";
+import {
+  mapDetailedCategoryToLedger,
+  OBLIGATION_TO_SPENDING_CATEGORY,
+} from "../constants";
+import { rupeesToPaise, type Paise } from "../currency";
 import type {
   AddTransactionInput,
   SalaryBudgetUpdateInput,
 } from "../schemas";
 import type {
+  DetailedTransactionCategory,
   FinancialLedgerState,
+  MerchantMemoryRule,
+  PaymentMode,
   RiskReviewStatus,
+  SpendingCategory,
+  SpendingPurpose,
   Transaction,
 } from "../types";
 
@@ -366,12 +374,260 @@ export function applySalaryAndBudgetUpdate(
 export function applyTransactionRiskDecision(
   state: FinancialLedgerState,
   transactionId: string,
-  decision: "confirmed_safe" | "marked_suspicious"
+  decision: "confirmed_safe" | "marked_suspicious" | "dismissed"
 ): FinancialLedgerState {
+  const nowIso = new Date().toISOString();
   return {
     ...state,
     transactions: state.transactions.map((txn) =>
-      txn.id === transactionId ? { ...txn, riskStatus: decision } : txn
+      txn.id === transactionId
+        ? { ...txn, riskStatus: decision, updatedAtIso: nowIso }
+        : txn
     ),
+  };
+}
+
+export interface EditTransactionPatch {
+  merchant?: string;
+  description?: string;
+  transactionDateIso?: string;
+  amountPaise?: Paise;
+  paymentMode?: PaymentMode;
+  detailedCategory?: DetailedTransactionCategory;
+  spendingPurpose?: SpendingPurpose;
+  category?: SpendingCategory;
+}
+
+/**
+ * Pure deterministic update for editing an existing transaction.
+ * Adjusts account/card balance delta only if the transaction had affected current balances
+ * (`!isHistoricalReconciled` and `transactionStatus !== "failed" | "pending" | "reversed"`).
+ */
+export function applyEditTransaction(
+  state: FinancialLedgerState,
+  transactionId: string,
+  patch: EditTransactionPatch
+): FinancialLedgerState {
+  const target = state.transactions.find((t) => t.id === transactionId);
+  if (!target) return state;
+
+  const nowIso = new Date().toISOString();
+  const nextAccounts = state.accounts.map((a) => ({ ...a }));
+  const nextCreditCards = state.creditCards.map((c) => ({ ...c }));
+  const nextObligations = state.obligations.map((o) => ({ ...o }));
+
+  const nextAmountPaise =
+    patch.amountPaise !== undefined ? patch.amountPaise : target.amountPaise;
+  const amountDiff = nextAmountPaise - target.amountPaise;
+
+  const affectsLiveBalances =
+    !target.isHistoricalReconciled &&
+    (target.transactionStatus === undefined ||
+      target.transactionStatus === "completed");
+
+  if (affectsLiveBalances && amountDiff !== 0) {
+    const isInflow = target.kind === "income" || target.kind === "refund";
+    if (target.sourceAccountId) {
+      const src = nextAccounts.find((a) => a.id === target.sourceAccountId);
+      if (src) {
+        src.balancePaise += isInflow ? amountDiff : -amountDiff;
+      }
+    }
+    if (target.kind === "internal_transfer" && target.destinationAccountId) {
+      const dst = nextAccounts.find(
+        (a) => a.id === target.destinationAccountId
+      );
+      if (dst) {
+        dst.balancePaise += amountDiff;
+      }
+    }
+    if (target.creditCardId && target.kind === "expense") {
+      const cc = nextCreditCards.find((c) => c.id === target.creditCardId);
+      if (cc) {
+        cc.unbilledSpendsPaise = Math.max(0, cc.unbilledSpendsPaise + amountDiff);
+      }
+    }
+    if (target.linkedObligationId) {
+      const ob = nextObligations.find((o) => o.id === target.linkedObligationId);
+      if (ob) {
+        ob.paidPaise = Math.max(0, ob.paidPaise + amountDiff);
+      }
+    }
+  }
+
+  const nextDetailed = patch.detailedCategory ?? target.detailedCategory;
+  const nextPurpose = patch.spendingPurpose ?? target.spendingPurpose;
+  const mapped = nextDetailed
+    ? mapDetailedCategoryToLedger(nextDetailed, nextPurpose)
+    : null;
+
+  const nextDateIso =
+    patch.transactionDateIso ??
+    target.transactionDateIso ??
+    target.timestampIso.slice(0, 10);
+
+  const nextTimestampIso =
+    target.hasExplicitTime && target.transactionTime
+      ? `${nextDateIso}T${target.transactionTime}+05:30`
+      : patch.transactionDateIso
+        ? nextDateIso
+        : target.timestampIso;
+
+  const updatedTxn: Transaction = {
+    ...target,
+    merchant: patch.merchant?.trim() || target.merchant,
+    description:
+      patch.description !== undefined ? patch.description : target.description,
+    transactionDateIso: nextDateIso,
+    timestampIso: nextTimestampIso,
+    cycleMonth: nextDateIso.slice(0, 7),
+    amountPaise: nextAmountPaise,
+    paymentMode: patch.paymentMode ?? target.paymentMode,
+    detailedCategory: nextDetailed,
+    spendingPurpose: nextPurpose ?? mapped?.defaultPurpose,
+    category: patch.category ?? mapped?.category ?? target.category,
+    classification: mapped?.classification ?? target.classification,
+    categorizationSource:
+      patch.detailedCategory || patch.category
+        ? "user_confirmed"
+        : target.categorizationSource,
+    categorizationConfidence:
+      patch.detailedCategory || patch.category
+        ? 1
+        : target.categorizationConfidence,
+    updatedAtIso: nowIso,
+  };
+
+  return {
+    ...state,
+    accounts: nextAccounts,
+    creditCards: nextCreditCards,
+    obligations: nextObligations,
+    transactions: state.transactions.map((t) =>
+      t.id === transactionId ? updatedTxn : t
+    ),
+  };
+}
+
+/**
+ * Pure deterministic deletion of a transaction, reversing live balance effects
+ * ONLY when `!isHistoricalReconciled`.
+ */
+export function applyDeleteTransaction(
+  state: FinancialLedgerState,
+  transactionId: string
+): FinancialLedgerState {
+  const target = state.transactions.find((t) => t.id === transactionId);
+  if (!target) return state;
+
+  const nextAccounts = state.accounts.map((a) => ({ ...a }));
+  const nextCreditCards = state.creditCards.map((c) => ({ ...c }));
+  const nextObligations = state.obligations.map((o) => ({ ...o }));
+
+  const affectsLiveBalances =
+    !target.isHistoricalReconciled &&
+    (target.transactionStatus === undefined ||
+      target.transactionStatus === "completed");
+
+  if (affectsLiveBalances) {
+    const isInflow = target.kind === "income" || target.kind === "refund";
+    if (target.sourceAccountId) {
+      const src = nextAccounts.find((a) => a.id === target.sourceAccountId);
+      if (src) {
+        src.balancePaise += isInflow ? -target.amountPaise : target.amountPaise;
+      }
+    }
+    if (target.kind === "internal_transfer" && target.destinationAccountId) {
+      const dst = nextAccounts.find(
+        (a) => a.id === target.destinationAccountId
+      );
+      if (dst) {
+        dst.balancePaise -= target.amountPaise;
+      }
+    }
+    if (target.creditCardId && target.kind === "expense") {
+      const cc = nextCreditCards.find((c) => c.id === target.creditCardId);
+      if (cc) {
+        cc.unbilledSpendsPaise = Math.max(
+          0,
+          cc.unbilledSpendsPaise - target.amountPaise
+        );
+      }
+    }
+    if (target.linkedObligationId) {
+      const ob = nextObligations.find((o) => o.id === target.linkedObligationId);
+      if (ob) {
+        ob.paidPaise = Math.max(0, ob.paidPaise - target.amountPaise);
+      }
+    }
+  }
+
+  return {
+    ...state,
+    accounts: nextAccounts,
+    creditCards: nextCreditCards,
+    obligations: nextObligations,
+    transactions: state.transactions.filter((t) => t.id !== transactionId),
+  };
+}
+
+/**
+ * Upserts a personalized MerchantMemoryRule and optionally applies it retroactively
+ * to matching transactions in the user's ledger.
+ */
+export function applySaveMerchantMemoryRule(
+  state: FinancialLedgerState,
+  rule: MerchantMemoryRule,
+  applyToExistingMatches = true
+): FinancialLedgerState {
+  const existingRules = state.merchantRules ?? [];
+  const nextRules = existingRules.some(
+    (r) =>
+      r.id === rule.id ||
+      r.merchantPattern.toLowerCase() === rule.merchantPattern.toLowerCase()
+  )
+    ? existingRules.map((r) =>
+        r.id === rule.id ||
+        r.merchantPattern.toLowerCase() === rule.merchantPattern.toLowerCase()
+          ? { ...rule, id: r.id }
+          : r
+      )
+    : [rule, ...existingRules];
+
+  if (!applyToExistingMatches || !rule.enabled) {
+    return {
+      ...state,
+      merchantRules: nextRules,
+    };
+  }
+
+  const patternLower = rule.merchantPattern.toLowerCase().trim();
+  const mapped = mapDetailedCategoryToLedger(
+    rule.detailedCategory,
+    rule.spendingPurpose
+  );
+  const nowIso = new Date().toISOString();
+
+  const nextTransactions = state.transactions.map((txn) => {
+    const hay = `${txn.normalizedMerchant ?? ""} ${txn.merchant} ${txn.description}`.toLowerCase();
+    if (!patternLower || !hay.includes(patternLower)) return txn;
+    if (txn.kind !== "expense") return txn;
+
+    return {
+      ...txn,
+      detailedCategory: rule.detailedCategory,
+      spendingPurpose: rule.spendingPurpose,
+      category: mapped.category,
+      classification: mapped.classification,
+      categorizationSource: "merchant_rule" as const,
+      categorizationConfidence: 0.99,
+      updatedAtIso: nowIso,
+    };
+  });
+
+  return {
+    ...state,
+    merchantRules: nextRules,
+    transactions: nextTransactions,
   };
 }

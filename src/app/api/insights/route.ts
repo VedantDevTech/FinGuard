@@ -175,8 +175,6 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
   const model = process.env.GEMINI_MODEL?.trim() || DEFAULT_GEMINI_MODEL;
 
   try {
-    const ai = new GoogleGenAI({ apiKey });
-
     const rawJsonSchema = z.toJSONSchema(geminiFinancialInsightSchema) as Record<
       string,
       unknown
@@ -205,19 +203,62 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
       );
     }
 
-    const interaction = await ai.interactions.create({
-      model,
-      store: false,
-      system_instruction: systemInstruction,
-      input: promptLines.join("\n"),
-      response_format: {
-        type: "text",
-        mime_type: "application/json",
-        schema: cleanSchema,
-      },
-    });
+    const useVertexExpress =
+      process.env.GOOGLE_GENAI_USE_VERTEXAI?.trim().toLowerCase() === "true" ||
+      apiKey.startsWith("AQ.");
 
-    const outputText = interaction.output_text?.trim();
+    let outputText: string | undefined;
+
+    if (useVertexExpress) {
+      try {
+        // Vertex AI Express Mode keys (AQ.*) often restrict PredictionService to v1
+        const vertexV1Client = new GoogleGenAI({
+          vertexai: true,
+          apiKey,
+          apiVersion: "v1",
+        });
+        const vertexResponse = await vertexV1Client.models.generateContent({
+          model,
+          contents: promptLines.join("\n"),
+          config: {
+            systemInstruction,
+            responseMimeType: "application/json",
+            responseJsonSchema: cleanSchema,
+          },
+        });
+        outputText = vertexResponse.text?.trim();
+      } catch {
+        // Fallback to Gemini Developer API (generativelanguage.googleapis.com) Interactions API
+        const geminiClient = new GoogleGenAI({ apiKey });
+        const interaction = await geminiClient.interactions.create({
+          model,
+          store: false,
+          system_instruction: systemInstruction,
+          input: promptLines.join("\n"),
+          response_format: {
+            type: "text",
+            mime_type: "application/json",
+            schema: cleanSchema,
+          },
+        });
+        outputText = interaction.output_text?.trim();
+      }
+    } else {
+      const ai = new GoogleGenAI({ apiKey });
+      const interaction = await ai.interactions.create({
+        model,
+        store: false,
+        system_instruction: systemInstruction,
+        input: promptLines.join("\n"),
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: cleanSchema,
+        },
+      });
+      outputText = interaction.output_text?.trim();
+    }
+
     if (!outputText) {
       throw new Error("Gemini returned an empty response body.");
     }

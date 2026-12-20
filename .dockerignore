@@ -5,6 +5,7 @@ out
 coverage
 .git
 .env
+.env.local
 .env.*
 .env*
 !.env.example

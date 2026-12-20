@@ -113,7 +113,10 @@ export type PaymentMode =
   | "NEFT"
   | "RTGS"
   | "IMPS"
+  | "NET_BANKING"
+  | "AUTO_DEBIT"
   | "NACH_EMI"
+  | "ECS"
   | "BBPS_UTILITY"
   | "ATM_WITHDRAWAL"
   | "CASH"
@@ -163,25 +166,163 @@ export type RiskReviewStatus =
   | "normal"
   | "flagged_review"
   | "confirmed_safe"
-  | "marked_suspicious";
+  | "marked_suspicious"
+  | "dismissed";
+
+export type DetailedTransactionCategory =
+  | "salary"
+  | "freelance_income"
+  | "business_income"
+  | "rent"
+  | "groceries"
+  | "tea_snacks"
+  | "breakfast"
+  | "canteen"
+  | "restaurants"
+  | "food_delivery"
+  | "transportation"
+  | "fuel"
+  | "electricity"
+  | "water"
+  | "mobile_recharge"
+  | "internet"
+  | "shopping"
+  | "ecommerce"
+  | "entertainment"
+  | "travel"
+  | "healthcare"
+  | "education"
+  | "subscriptions"
+  | "insurance"
+  | "loan_emi"
+  | "credit_card_repayment"
+  | "investment"
+  | "savings_transfer"
+  | "atm_withdrawal"
+  | "bank_transfer"
+  | "refund"
+  | "other";
+
+export type SpendingPurpose =
+  | "essential"
+  | "discretionary"
+  | "savings"
+  | "investment"
+  | "debt_repayment"
+  | "internal_transfer"
+  | "business"
+  | "unknown";
+
+export type TransactionImportSource =
+  | "manual"
+  | "csv"
+  | "xlsx"
+  | "pdf"
+  | "image_receipt"
+  | "synthetic_demo";
+
+export type TransactionExecutionStatus =
+  | "completed"
+  | "pending"
+  | "failed"
+  | "reversed";
+
+export type RiskSeverityTier = "low" | "review_recommended" | "high";
+
+export interface MerchantMemoryRule {
+  id: string;
+  merchantPattern: string;
+  displayLabel: string;
+  detailedCategory: DetailedTransactionCategory;
+  spendingPurpose: SpendingPurpose;
+  enabled: boolean;
+  createdAtIso: string;
+  updatedAtIso: string;
+}
+
+export interface ImportBatchSummary {
+  id: string;
+  fileName: string;
+  sourceFormat: "csv" | "xlsx" | "pdf" | "image_receipt";
+  targetAccountOrCardId: string;
+  reconciliationMode: "historical_already_reflected" | "adjust_current_balance";
+  totalDetected: number;
+  importedCount: number;
+  skippedDuplicates: number;
+  netBalanceAdjustmentPaise: Paise;
+  importedAtIso: string;
+}
+
+export interface RecurringPaymentCandidate {
+  id: string;
+  merchantKey: string;
+  merchantDisplay: string;
+  detailedCategory: DetailedTransactionCategory;
+  cadence: "monthly" | "weekly" | "quarterly";
+  averageAmountPaise: Paise;
+  minAmountPaise: Paise;
+  maxAmountPaise: Paise;
+  occurrenceCount: number;
+  confidence: number;
+  lastDateIso: string;
+  estimatedNextDateIso: string;
+  evidenceSummary: string;
+  alreadyLinkedObligationId?: string;
+  status: "suggested" | "confirmed_obligation" | "dismissed";
+}
 
 export interface Transaction {
   id: string;
   timestampIso: string;
+  /** YYYY-MM-DD date preserved without inventing time when source is date-only */
+  transactionDateIso?: string;
+  /** Explicit HH:mm(:ss) in Asia/Kolkata ONLY when present in source */
+  transactionTime?: string;
+  /** True only when an actual timestamp was recorded or extracted */
+  hasExplicitTime?: boolean;
+  /** Separate statement value date (YYYY-MM-DD) when provided */
+  valueDateIso?: string;
+  /** Separate ISO timestamp when imported */
+  importedAtIso?: string;
   /** YYYY-MM cycle identifier, e.g. '2026-10', '2026-11', '2026-12' */
   cycleMonth: string;
   merchant: string;
+  normalizedMerchant?: string;
   description: string;
   amountPaise: Paise;
   kind: TransactionKind;
   paymentMode: PaymentMode;
   category: SpendingCategory;
+  detailedCategory?: DetailedTransactionCategory;
+  spendingPurpose?: SpendingPurpose;
   classification: NeedVsWant;
   sourceAccountId?: string;
   destinationAccountId?: string;
   creditCardId?: string;
   linkedObligationId?: string;
+  /** Statement running balance in paise when present */
+  runningBalancePaise?: Paise;
+  transactionReference?: string;
+  upiReference?: string;
+  currency?: string;
+  transactionStatus?: TransactionExecutionStatus;
+  counterpartyKind?: "merchant" | "p2p_transfer" | "self_transfer";
+  importSource?: TransactionImportSource;
+  importBatchId?: string;
+  sourceRowOrPage?: string;
+  extractionConfidence?: number;
+  categorizationConfidence?: number;
+  categorizationSource?:
+    | "merchant_rule"
+    | "deterministic"
+    | "gemini_ai"
+    | "user_confirmed"
+    | "uncategorized";
+  /** True when imported as historical data already reflected in current balance */
+  isHistoricalReconciled?: boolean;
   riskScore?: number;
+  riskTier?: RiskSeverityTier;
+  riskFactors?: string[];
   riskExplanation?: string;
   riskStatus?: RiskReviewStatus;
   createdAtIso?: string;
@@ -277,6 +418,9 @@ export interface FinancialLedgerState {
   loans: LoanSummary[];
   transactions: Transaction[];
   goals?: SavingsGoal[];
+  merchantRules?: MerchantMemoryRule[];
+  imports?: ImportBatchSummary[];
+  recurringCandidates?: RecurringPaymentCandidate[];
 }
 
 export interface SafeToSpendBreakdown {

@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowLeftRight,
   ArrowUpRight,
   Check,
+  FileUp,
   Plus,
   ShieldAlert,
 } from "lucide-react";
@@ -40,6 +42,7 @@ interface RecentTransactionsCardProps {
     txnId: string,
     decision: "confirmed_safe" | "marked_suspicious"
   ) => void;
+  transactionsWorkspaceHref?: string;
 }
 
 type TxnFilter = "all" | "discretionary" | "obligations" | "transfers" | "flagged";
@@ -50,6 +53,7 @@ export function RecentTransactionsCard({
   creditCards,
   onOpenAddTransaction,
   onReviewRisk,
+  transactionsWorkspaceHref = "/demo/transactions",
 }: RecentTransactionsCardProps) {
   const [filter, setFilter] = useState<TxnFilter>("all");
 
@@ -113,16 +117,23 @@ export function RecentTransactionsCard({
               Every recorded rupee with payment rail, source account, and risk verification
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={onOpenAddTransaction}
-            className="self-start sm:self-auto"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Record Entry
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <Button type="button" variant="outline" size="sm" asChild>
+              <Link href={transactionsWorkspaceHref}>
+                <FileUp className="h-3.5 w-3.5 text-[#007A38]" />
+                <span>Import &amp; Full Ledger</span>
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={onOpenAddTransaction}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Record Entry
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-1.5">

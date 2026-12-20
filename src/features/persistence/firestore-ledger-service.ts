@@ -11,9 +11,13 @@ import {
 import { assertIntegerPaise, rupeesToPaise } from "@/features/finance/currency";
 import {
   applyAddTransaction,
+  applyDeleteTransaction,
+  applyEditTransaction,
   applyPayObligationRemaining,
   applySalaryAndBudgetUpdate,
+  applySaveMerchantMemoryRule,
   applyTransactionRiskDecision,
+  type EditTransactionPatch,
 } from "@/features/finance/engine/ledger-mutations";
 import type {
   AddTransactionInput,
@@ -25,12 +29,22 @@ import type {
   DebitCard,
   EssentialObligation,
   FinancialLedgerState,
+  ImportBatchSummary,
   LoanSummary,
+  MerchantMemoryRule,
+  RecurringPaymentCandidate,
   SalaryAndSavingsConfig,
   SavingsGoal,
   Transaction,
   UserPreferences,
 } from "@/features/finance/types";
+import {
+  applyApprovedImportBatchToLedger,
+} from "@/features/transactions/engine/reconciliation-and-risk";
+import type {
+  BalanceReconciliationMode,
+  StagedImportTransaction,
+} from "@/features/transactions/types";
 import { getFirebaseClientDb } from "@/lib/firebase/client";
 import { onboardingDraftSchema, type OnboardingDraft } from "./schemas";
 
@@ -664,6 +678,8 @@ export async function loadUserFinancialWorkspace(
     billsSnap,
     txnsSnap,
     goalsSnap,
+    rulesSnap,
+    importsSnap,
   ] = await Promise.all([
     getDoc(doc(db, "users", uid)),
     getDoc(doc(db, "users", uid, "preferences", "main")),
@@ -674,6 +690,8 @@ export async function loadUserFinancialWorkspace(
     getDocs(collection(db, "users", uid, "recurringBills")),
     getDocs(collection(db, "users", uid, "transactions")),
     getDocs(collection(db, "users", uid, "goals")),
+    getDocs(collection(db, "users", uid, "merchantRules")),
+    getDocs(collection(db, "users", uid, "imports")),
   ]);
 
   const profile = profileSnap.exists()
@@ -713,12 +731,19 @@ export async function loadUserFinancialWorkspace(
     .map((d) => d.data() as Transaction)
     .sort((a, b) => b.timestampIso.localeCompare(a.timestampIso));
   const goals = goalsSnap.docs.map((d) => d.data() as SavingsGoal);
+  const merchantRules = rulesSnap.docs.map(
+    (d) => d.data() as MerchantMemoryRule
+  );
+  const imports = importsSnap.docs
+    .map((d) => d.data() as ImportBatchSummary)
+    .sort((a, b) => b.importedAtIso.localeCompare(a.importedAtIso));
 
   const hasAnyFinancialData =
     accounts.some((a) => a.accountType !== "cash_wallet") ||
     obligations.length > 0 ||
     creditCards.length > 0 ||
     loans.length > 0 ||
+    transactions.length > 0 ||
     config.monthlyNetSalaryPaise > 0;
 
   return {
@@ -733,6 +758,8 @@ export async function loadUserFinancialWorkspace(
       loans,
       transactions,
       goals,
+      merchantRules,
+      imports,
     },
     hasAnyFinancialData,
   };
@@ -870,7 +897,7 @@ export async function updateUserRiskDecisionInFirestore(
   authUid: string,
   currentLedger: FinancialLedgerState,
   transactionId: string,
-  decision: "confirmed_safe" | "marked_suspicious"
+  decision: "confirmed_safe" | "marked_suspicious" | "dismissed"
 ): Promise<FinancialLedgerState> {
   const uid = assertOwnerUid(authUid, authUid);
   const nextLedger = applyTransactionRiskDecision(
@@ -883,16 +910,336 @@ export async function updateUserRiskDecisionInFirestore(
   );
   if (updatedTxn) {
     const db = requireDb();
-    await setDoc(
+    const nowIso = new Date().toISOString();
+    const batch = writeBatch(db);
+    batch.set(
       doc(db, "users", uid, "transactions", transactionId),
       {
         ...updatedTxn,
-        updatedAtIso: new Date().toISOString(),
+        updatedAtIso: nowIso,
       },
       { merge: true }
     );
+    batch.set(
+      doc(db, "users", uid, "riskAlerts", `risk-${transactionId}`),
+      {
+        transactionId,
+        decision,
+        riskScore: updatedTxn.riskScore ?? 0,
+        updatedAtIso: nowIso,
+      },
+      { merge: true }
+    );
+    await batch.commit();
   }
   return nextLedger;
+}
+
+/**
+ * Strips undefined values cleanly before writing documents to Firestore.
+ */
+function sanitizeForFirestore<T>(obj: T): T {
+  return JSON.parse(JSON.stringify(obj)) as T;
+}
+
+/**
+ * Commits an approved statement/receipt import batch to Firestore in safe chunks
+ * of <= 350 writes per batch, updating balances ONLY when `adjust_current_balance` is selected.
+ */
+export async function commitApprovedImportBatchToFirestore(params: {
+  authUid: string;
+  currentLedger: FinancialLedgerState;
+  approvedRows: StagedImportTransaction[];
+  targetAccountOrCardId: string;
+  reconciliationMode: BalanceReconciliationMode;
+  fileName: string;
+  sourceFormat: "csv" | "xlsx" | "pdf" | "image_receipt";
+}): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(params.authUid, params.authUid);
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+
+  const { nextState, importedTransactions, batchSummary } =
+    applyApprovedImportBatchToLedger({
+      state: params.currentLedger,
+      approvedRows: params.approvedRows,
+      targetAccountOrCardId: params.targetAccountOrCardId,
+      reconciliationMode: params.reconciliationMode,
+      fileName: params.fileName,
+      sourceFormat: params.sourceFormat,
+    });
+
+  // Chunk transaction writes safely below Firestore's 500-operation limit
+  const CHUNK_SIZE = 350;
+  for (let i = 0; i < importedTransactions.length; i += CHUNK_SIZE) {
+    const slice = importedTransactions.slice(i, i + CHUNK_SIZE);
+    const txnBatch = writeBatch(db);
+    for (const txn of slice) {
+      txnBatch.set(
+        doc(db, "users", uid, "transactions", txn.id),
+        sanitizeForFirestore(txn)
+      );
+      if (txn.riskTier && txn.riskTier !== "low") {
+        txnBatch.set(
+          doc(db, "users", uid, "riskAlerts", `risk-${txn.id}`),
+          sanitizeForFirestore({
+            transactionId: txn.id,
+            merchant: txn.merchant,
+            amountPaise: txn.amountPaise,
+            riskScore: txn.riskScore ?? 0,
+            riskTier: txn.riskTier,
+            riskFactors: txn.riskFactors ?? [],
+            decision: "flagged_review",
+            updatedAtIso: nowIso,
+          })
+        );
+      }
+    }
+    await txnBatch.commit();
+  }
+
+  // Commit import summary + updated account/card/obligation documents
+  const metaBatch = writeBatch(db);
+  metaBatch.set(
+    doc(db, "users", uid, "imports", batchSummary.id),
+    sanitizeForFirestore(batchSummary)
+  );
+
+  if (params.reconciliationMode === "adjust_current_balance") {
+    for (const acc of nextState.accounts) {
+      metaBatch.set(
+        doc(db, "users", uid, "accounts", acc.id),
+        sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+      );
+    }
+    for (const cc of nextState.creditCards) {
+      metaBatch.set(
+        doc(db, "users", uid, "cards", cc.id),
+        sanitizeForFirestore({
+          cardKind: "credit",
+          creditCard: cc,
+          maskedCardNumber: cc.maskedCardNumber,
+          updatedAtIso: nowIso,
+        } satisfies StoredCardDocument)
+      );
+    }
+    for (const ob of nextState.obligations) {
+      metaBatch.set(
+        doc(db, "users", uid, "recurringBills", ob.id),
+        sanitizeForFirestore({ ...ob, updatedAtIso: nowIso })
+      );
+    }
+  }
+
+  await metaBatch.commit();
+  return nextState;
+}
+
+export async function editUserTransactionInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  transactionId: string,
+  patch: EditTransactionPatch
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextLedger = applyEditTransaction(currentLedger, transactionId, patch);
+  const updatedTxn = nextLedger.transactions.find(
+    (t) => t.id === transactionId
+  );
+  if (!updatedTxn) return currentLedger;
+
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  batch.set(
+    doc(db, "users", uid, "transactions", transactionId),
+    sanitizeForFirestore(updatedTxn)
+  );
+
+  for (const acc of nextLedger.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+  for (const cc of nextLedger.creditCards) {
+    batch.set(
+      doc(db, "users", uid, "cards", cc.id),
+      sanitizeForFirestore({
+        cardKind: "credit",
+        creditCard: cc,
+        maskedCardNumber: cc.maskedCardNumber,
+        updatedAtIso: nowIso,
+      } satisfies StoredCardDocument)
+    );
+  }
+  for (const ob of nextLedger.obligations) {
+    batch.set(
+      doc(db, "users", uid, "recurringBills", ob.id),
+      sanitizeForFirestore({ ...ob, updatedAtIso: nowIso })
+    );
+  }
+
+  await batch.commit();
+  return nextLedger;
+}
+
+export async function deleteUserTransactionFromFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  transactionId: string
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextLedger = applyDeleteTransaction(currentLedger, transactionId);
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  batch.delete(doc(db, "users", uid, "transactions", transactionId));
+
+  for (const acc of nextLedger.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+  for (const cc of nextLedger.creditCards) {
+    batch.set(
+      doc(db, "users", uid, "cards", cc.id),
+      sanitizeForFirestore({
+        cardKind: "credit",
+        creditCard: cc,
+        maskedCardNumber: cc.maskedCardNumber,
+        updatedAtIso: nowIso,
+      } satisfies StoredCardDocument)
+    );
+  }
+  for (const ob of nextLedger.obligations) {
+    batch.set(
+      doc(db, "users", uid, "recurringBills", ob.id),
+      sanitizeForFirestore({ ...ob, updatedAtIso: nowIso })
+    );
+  }
+
+  await batch.commit();
+  return nextLedger;
+}
+
+export async function saveUserMerchantRuleInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  rule: MerchantMemoryRule,
+  applyToExistingMatches = true
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextLedger = applySaveMerchantMemoryRule(
+    currentLedger,
+    rule,
+    applyToExistingMatches
+  );
+  const db = requireDb();
+  const batch = writeBatch(db);
+
+  batch.set(
+    doc(db, "users", uid, "merchantRules", rule.id),
+    sanitizeForFirestore(rule)
+  );
+
+  // Persist up to 300 retroactively re-categorized transactions in this batch
+  if (applyToExistingMatches && rule.enabled) {
+    const prevMap = new Map(currentLedger.transactions.map((t) => [t.id, t]));
+    let writes = 0;
+    for (const t of nextLedger.transactions) {
+      if (writes >= 300) break;
+      const prev = prevMap.get(t.id);
+      if (prev && prev !== t) {
+        batch.set(
+          doc(db, "users", uid, "transactions", t.id),
+          sanitizeForFirestore(t)
+        );
+        writes++;
+      }
+    }
+  }
+
+  await batch.commit();
+  return nextLedger;
+}
+
+export async function deleteUserMerchantRuleFromFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  ruleId: string
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  await deleteDoc(doc(db, "users", uid, "merchantRules", ruleId));
+  return {
+    ...currentLedger,
+    merchantRules: (currentLedger.merchantRules ?? []).filter(
+      (r) => r.id !== ruleId
+    ),
+  };
+}
+
+export async function promoteRecurringCandidateToObligationInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  candidate: RecurringPaymentCandidate
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  if (candidate.alreadyLinkedObligationId) {
+    return currentLedger;
+  }
+
+  const nowIso = new Date().toISOString();
+  const newOb: EssentialObligation = {
+    id: `ob-rec-${Date.now()}`,
+    title: `${candidate.merchantDisplay} (Recurring)`,
+    category:
+      candidate.detailedCategory === "rent"
+        ? "rent"
+        : candidate.detailedCategory === "electricity"
+          ? "electricity"
+          : candidate.detailedCategory === "loan_emi"
+            ? "loan_emi"
+            : candidate.detailedCategory === "insurance"
+              ? "insurance"
+              : candidate.detailedCategory === "subscriptions"
+                ? "subscriptions"
+                : "other_essential",
+    allocatedPaise: candidate.averageAmountPaise,
+    paidPaise: 0,
+    dueDateIso: candidate.estimatedNextDateIso,
+    isRecurringMonthly: candidate.cadence === "monthly",
+    recurrence: candidate.cadence === "quarterly" ? "quarterly" : "monthly",
+    paymentAccountId: currentLedger.config.primarySalaryAccountId,
+    payeeLabel: candidate.merchantDisplay,
+    createdAtIso: nowIso,
+    updatedAtIso: nowIso,
+  };
+
+  const db = requireDb();
+  const batch = writeBatch(db);
+  batch.set(
+    doc(db, "users", uid, "recurringBills", newOb.id),
+    sanitizeForFirestore(newOb)
+  );
+  batch.set(
+    doc(db, "users", uid, "recurringCandidates", candidate.id),
+    sanitizeForFirestore({
+      ...candidate,
+      alreadyLinkedObligationId: newOb.id,
+      status: "confirmed_obligation",
+    })
+  );
+  await batch.commit();
+
+  return {
+    ...currentLedger,
+    obligations: [...currentLedger.obligations, newOb],
+  };
 }
 
 // ==================== SETTINGS CRUD OPERATIONS ====================
