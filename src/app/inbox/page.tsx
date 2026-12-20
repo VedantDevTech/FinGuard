@@ -52,6 +52,10 @@ export default function PersonalFinancialInboxPage() {
       router.replace("/login");
       return;
     }
+    if (!user.emailVerified) {
+      router.replace("/verify-email");
+      return;
+    }
     if (onboardingStatus === "incomplete") {
       router.replace("/onboarding");
       return;

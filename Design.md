@@ -30,8 +30,8 @@ $$\text{Safe-to-Spend} = \text{Eligible Liquid Balances} - \text{Protected Savin
 flowchart LR
     subgraph Client["Next.js 15 App Router Client (React 19)"]
         Landing["Public SaaS Landing (/)"]
-        AuthUI["Google OAuth (/login) & 7-Step Onboarding (/onboarding)"]
-        PersonalDash["Personal Dashboard (/dashboard)"]
+        AuthUI["Email/Password & Google Auth (/login, /signup, /verify-email, /forgot-password)"]
+        PersonalDash["Personal Dashboard (/dashboard) & 7-Step Onboarding (/onboarding)"]
         InboxUI["Multi-Source Financial Inbox (/inbox)"]
         ShieldUI["FinGuard Shield & Local jsQR Guard (/security)"]
         TxnsUI["Transactions, 6-Step Import & Analytics (/transactions)"]
@@ -40,8 +40,8 @@ flowchart LR
     end
 
     subgraph FirebaseProj["Firebase Project (finguard-c7d39)"]
-        FBAuth["Firebase Google Auth"]
-        Firestore["Cloud Firestore (users/{uid}/...) + 17 Owner-Only Subcollections"]
+        FBAuth["Firebase Auth (Email/Password + Google OAuth + Email Verification)"]
+        Firestore["Cloud Firestore (users/{uid}/...) + Verified-Email Owner-Only Rules"]
     end
 
     subgraph CloudRunProj["Cloud Run & AI Project (geminisprints26pnq-4906)"]
@@ -91,6 +91,11 @@ flowchart LR
 3. **Multi-Format Statement Ingestion & Merchant Memory (`/transactions`)**:
    - Deterministic CSV (`PapaParse`) and `.xlsx` (`ExcelJS`) parsing, local readable PDF extraction (`unpdf`), consent-gated `gemini-helium` receipt vision, 6-step reconciliation wizard (`historical_already_reflected` vs. `adjust_current_balance`), and owner-isolated Firestore `merchantRules`.
 
+4. **Dual-Provider Authentication, Mandatory Email Verification & Account Linking (`src/features/auth/`)**:
+   - Supports genuine **Firebase Email/Password** (`createUserWithEmailAndPassword`, `signInWithEmailAndPassword`, `updateProfile`, `sendEmailVerification`, `sendPasswordResetEmail`, `setPersistence` with `browserLocalPersistence` vs. `browserSessionPersistence` for *Remember me*) alongside **Google OAuth** (`GoogleAuthProvider` + `signInWithPopup`)—never storing passwords in Firestore or `localStorage`.
+   - Enforces verified email (`email_verified == true`) across client protected routes (gating unverified email accounts at `/verify-email` with 60s resend cooldown and `reload()` + `getIdToken(true)` token refresh), server `requireVerifiedAuthUser` API guards, and `firestore.rules`.
+   - Protects existing UIDs from duplicate profiles by supporting cross-provider `linkWithCredential` **only after** the user authenticates with their existing provider, and uses non-enumerating generic confirmation messages on `/forgot-password`.
+
 ---
 
 ## 3. Feature-Based Directory Structure
@@ -115,10 +120,14 @@ src/
 │   ├── transactions/page.tsx              # Protected Transactions, Import & Analytics (/transactions)
 │   ├── settings/page.tsx                  # Profile, Accounts, Cards, Bills, Goals & Source Connections
 │   ├── demo/                              # Isolated Evaluation Suite (/demo, /demo/inbox, /demo/security, /demo/transactions)
-│   ├── login/page.tsx                     # Firebase Google Authentication (/login)
+│   ├── forgot-password/page.tsx           # Non-enumerating Firebase password reset (/forgot-password)
+│   ├── login/page.tsx                     # Email/Password + Google Sign-In with Remember Me (/login)
 │   ├── onboarding/page.tsx                # 7-step personalized financial setup (/onboarding)
+│   ├── signup/page.tsx                    # Email registration with password strength meter (/signup)
+│   ├── verify-email/page.tsx              # Mandatory email verification & cooldown resend (/verify-email)
 │   └── page.tsx                           # Production SaaS Landing Page (/)
 ├── features/
+│   ├── auth/                              # AuthProvider, cross-provider linking, password strength & auth split UI
 │   ├── finance/                           # Integer-paise Safe-to-Spend engine & ledger mutations
 │   ├── inbox/                             # SMS/email/UPI parser, multi-source reconciler, source adapters, 8 Jury scenarios & 15 Phase 3.5 tests
 │   ├── security/                          # FinGuard Shield UI, scam/fake-credit/jsQR engines & adaptive risk engine

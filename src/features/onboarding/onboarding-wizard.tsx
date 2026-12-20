@@ -65,6 +65,10 @@ export function OnboardingWizard() {
       router.replace("/login");
       return;
     }
+    if (!user.emailVerified) {
+      router.replace("/verify-email");
+      return;
+    }
 
     let cancelled = false;
     const init = async () => {

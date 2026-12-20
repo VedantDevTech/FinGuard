@@ -21,8 +21,11 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 
 | Route | Purpose |
 | :--- | :--- |
-| `/` | Public SaaS landing page (shows `Open Dashboard` + profile when signed in; never advertises demo mode) |
-| `/login` | Firebase Google Authentication (`GoogleAuthProvider` + `signInWithPopup`) |
+| `/` | Public SaaS landing page (`Sign In → /login`, `Get Started → /signup`, `Open Dashboard` when signed in) |
+| `/login` | Split-screen Email/Password + Google Sign-In with `Remember me` & show/hide password |
+| `/signup` | Registration with live password strength meter, confirm password, Terms & Google Sign-In |
+| `/verify-email` | Mandatory email verification gate with 60s resend cooldown & `reload()` + ID token refresh |
+| `/forgot-password` | Non-enumerating Firebase password reset flow |
 | `/onboarding` | 7-step personalized financial setup with `Save & Continue Later` & auto-resume |
 | `/dashboard` | Protected personal financial overview backed by Cloud Firestore (`users/{uid}/...`) |
 | `/inbox` | Protected Multi-Source Financial Inbox (SMS, email, UPI alert, QR & receipt reconciliation + salary confirmation) |
@@ -40,10 +43,10 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 
 - **Framework:** Next.js 15 (App Router, `output: "standalone"` for Google Cloud Run)
 - **Language:** TypeScript (strict mode + integer paise arithmetic, `₹1 = 100 paise`)
-- **Authentication & Database:** Firebase Authentication (Google Sign-In) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
+- **Authentication & Database:** Firebase Authentication (Email/Password + Google OAuth, mandatory email verification & cross-provider `linkWithCredential`) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
 - **Multi-Source Ingestion & Security:** Deterministic Indian SMS/Email/UPI parser, `jsQR` (local UPI QR decoding), `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` structured scam/categorization/vision endpoints
 - **UI & Visualizations:** React 19, Tailwind CSS v4, Radix UI / shadcn primitives, Lucide Icons, Framer Motion, Recharts
-- **Validation & Testing:** Zod v4, Vitest (**57 automated tests across 7 suites**, including all Phase 1, Phase 2, Phase 3 & Phase 3.5 acceptance suites)
+- **Validation & Testing:** Zod v4, Vitest (**64 automated tests across 8 suites**, including all Phase 1, Phase 2, Phase 3, Phase 3.5 & Email/Password Auth suites)
 
 ---
 
@@ -74,7 +77,7 @@ The following roadmap capabilities are **planned** (never claimed as currently l
 npm install
 cp .env.example .env.local   # Populate Firebase & GEMINI_API_KEY values
 npm run dev                  # Start at http://localhost:3000
-npm test                     # Run all 57 Vitest automated tests
+npm test                     # Run all 64 Vitest automated tests
 npm run typecheck            # Run strict TypeScript verification
 npm run lint                 # Run ESLint (0 errors, 0 warnings)
 npm run build                # Build standalone Google Cloud Run bundle

@@ -100,6 +100,10 @@ export function PersonalizedDashboardView() {
       router.replace("/login");
       return;
     }
+    if (!user.emailVerified) {
+      router.replace("/verify-email");
+      return;
+    }
     void fetchWorkspace();
   }, [authLoading, fetchWorkspace, router, user]);
 

@@ -154,6 +154,10 @@ export function SettingsView() {
       router.replace("/login");
       return;
     }
+    if (!user.emailVerified) {
+      router.replace("/verify-email");
+      return;
+    }
     void loadSettingsData();
   }, [authLoading, loadSettingsData, router, user]);
 

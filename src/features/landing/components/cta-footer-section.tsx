@@ -8,7 +8,11 @@ import { useAuth } from "@/features/auth/auth-context";
 
 export function CtaFooterSection() {
   const { user } = useAuth();
-  const ctaHref = user ? "/dashboard" : "/login";
+  const ctaHref = user
+    ? user.emailVerified
+      ? "/dashboard"
+      : "/verify-email"
+    : "/signup";
   const ctaLabel = user ? "Open Dashboard" : "Get Started";
 
   return (

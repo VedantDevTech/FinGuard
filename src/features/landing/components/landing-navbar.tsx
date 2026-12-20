@@ -16,6 +16,7 @@ const NAV_LINKS = [
 
 export function LandingNavbar() {
   const { user, signOutUser } = useAuth();
+  const dashboardHref = user?.emailVerified ? "/dashboard" : "/verify-email";
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -82,7 +83,7 @@ export function LandingNavbar() {
                 <span className="max-w-[140px] truncate">{user.displayName}</span>
               </div>
               <Link
-                href="/dashboard"
+                href={dashboardHref}
                 className="group inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#041335] px-4 text-[13.5px] font-medium text-white transition-all hover:bg-[#0a2158]"
               >
                 <span>Open Dashboard</span>
@@ -102,12 +103,14 @@ export function LandingNavbar() {
             <>
               <Link
                 href="/login"
+                data-testid="nav-signin-link"
                 className="inline-flex h-9 items-center justify-center rounded-lg px-3.5 text-[14px] font-medium text-[#334155] transition-colors hover:text-[#041335] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007A38]/40"
               >
                 Sign In
               </Link>
               <Link
-                href="/login"
+                href="/signup"
+                data-testid="nav-get-started-link"
                 className="inline-flex h-9 items-center justify-center rounded-lg bg-[#041335] px-4 text-[13.5px] font-medium text-white shadow-2xs transition-all hover:bg-[#0a2158] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007A38]/40"
               >
                 Get Started
@@ -120,7 +123,7 @@ export function LandingNavbar() {
         <div className="flex items-center gap-2 lg:hidden">
           {user ? (
             <Link
-              href="/dashboard"
+              href={dashboardHref}
               className="hidden sm:inline-flex h-9 items-center justify-center rounded-lg bg-[#041335] px-3.5 text-xs font-medium text-white"
             >
               Open Dashboard
@@ -180,7 +183,7 @@ export function LandingNavbar() {
                   </button>
                 </div>
                 <Link
-                  href="/dashboard"
+                  href={dashboardHref}
                   onClick={() => setMobileOpen(false)}
                   className="inline-flex h-10 items-center justify-center rounded-lg bg-[#041335] px-4 text-sm font-medium text-white"
                 >
@@ -197,7 +200,7 @@ export function LandingNavbar() {
                   Sign In
                 </Link>
                 <Link
-                  href="/login"
+                  href="/signup"
                   onClick={() => setMobileOpen(false)}
                   className="inline-flex h-10 items-center justify-center rounded-lg bg-[#041335] px-3 text-sm font-medium text-white"
                 >

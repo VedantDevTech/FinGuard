@@ -17,7 +17,11 @@ export function HeroSection() {
     []
   );
 
-  const ctaHref = user ? "/dashboard" : "/login";
+  const ctaHref = user
+    ? user.emailVerified
+      ? "/dashboard"
+      : "/verify-email"
+    : "/signup";
   const ctaLabel = user ? "Open Dashboard" : "Get Started";
 
   return (
