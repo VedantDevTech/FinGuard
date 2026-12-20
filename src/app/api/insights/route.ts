@@ -9,6 +9,12 @@ import {
   type InsightRequestPayload,
 } from "@/features/ai-insights/schemas/insight-schema";
 import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
+import {
+  classifyUpstreamGeminiError,
+  enforceSlidingWindowRateLimit,
+  extractCallerRateKey,
+  withRequestTimeout,
+} from "@/lib/security/api-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -134,6 +140,7 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
   const { scope, deterministicSnapshot, userQuestion } = parsedRequest.data;
 
   // Protect personal financial insight requests with server-side Firebase ID token verification
+  let verifiedUid: string | null = null;
   if (scope === "personal") {
     const verifiedUser = await requireVerifiedAuthUser(request);
     if (!verifiedUser) {
@@ -142,9 +149,9 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
           mode: "api_error",
           generatedAtIso: new Date().toISOString(),
           configurationMessage:
-            "Authentication required: sign in with Google to generate personal financial insights.",
+            "Authentication required: sign in with a verified email to generate personal financial insights.",
           insight: {
-            headline: "Sign in required for personal insights",
+            headline: "Verified sign-in required for personal insights",
             explanation:
               "Personal financial insight endpoints require a verified Firebase ID token.",
             actionableTip: "Sign in via /login and try again.",
@@ -154,6 +161,31 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
         { status: 401 }
       );
     }
+    verifiedUid = verifiedUser.uid;
+  }
+
+  const callerKey = extractCallerRateKey(request, verifiedUid);
+  if (
+    !enforceSlidingWindowRateLimit({
+      routeName: "insights",
+      callerKey,
+      maxRequests: 20,
+      windowMs: 60_000,
+    })
+  ) {
+    return NextResponse.json(
+      {
+        mode: "api_error",
+        generatedAtIso: new Date().toISOString(),
+        configurationMessage:
+          "Insight rate limit reached (max 20 requests/minute). Showing deterministic local analysis.",
+        insight: buildDeterministicFallbackInsight(
+          deterministicSnapshot,
+          userQuestion
+        ),
+      },
+      { status: 429 }
+    );
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -217,15 +249,18 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
           apiKey,
           apiVersion: "v1",
         });
-        const vertexResponse = await vertexV1Client.models.generateContent({
-          model,
-          contents: promptLines.join("\n"),
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseJsonSchema: cleanSchema,
-          },
-        });
+        const vertexResponse = await withRequestTimeout(
+          vertexV1Client.models.generateContent({
+            model,
+            contents: promptLines.join("\n"),
+            config: {
+              systemInstruction,
+              responseMimeType: "application/json",
+              responseJsonSchema: cleanSchema,
+            },
+          }),
+          25_000
+        );
         outputText = vertexResponse.text?.trim();
       } catch {
         // Fallback to Gemini Developer API (generativelanguage.googleapis.com) Interactions API
@@ -274,17 +309,14 @@ export async function POST(request: Request): Promise<NextResponse<InsightApiRes
       insight: validatedInsight,
     });
   } catch (error) {
-    // Never log sensitive financial payloads; log only sanitized error class/status
-    const safeErrorMessage =
-      error instanceof Error
-        ? error.message.slice(0, 180)
-        : "Unexpected upstream Gemini API error";
+    // Never log sensitive financial payloads; classify upstream status safely
+    const classified = classifyUpstreamGeminiError(error);
 
     return NextResponse.json({
       mode: "api_error",
       modelUsed: model,
       generatedAtIso: new Date().toISOString(),
-      configurationMessage: `Live Gemini call could not complete (${safeErrorMessage}). Showing verified deterministic insight instead.`,
+      configurationMessage: `Live Gemini call could not complete (${classified.safeMessage}). Showing verified deterministic insight instead.`,
       insight: buildDeterministicFallbackInsight(
         deterministicSnapshot,
         userQuestion

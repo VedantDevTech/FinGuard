@@ -8,6 +8,10 @@ import {
 import type { ScamScanResult } from "@/features/inbox/types";
 import { runDeterministicScamAnalysis } from "@/features/security/engine/scam-and-qr-engine";
 import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
+import {
+  classifyUpstreamGeminiError,
+  withRequestTimeout,
+} from "@/lib/security/api-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -259,15 +263,18 @@ export async function POST(request: Request) {
           apiKey,
           apiVersion: "v1",
         });
-        const resp = await vertexClient.models.generateContent({
-          model,
-          contents: [{ role: "user", parts }],
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseJsonSchema: leanGeminiScamJsonSchema,
-          },
-        });
+        const resp = await withRequestTimeout(
+          vertexClient.models.generateContent({
+            model,
+            contents: [{ role: "user", parts }],
+            config: {
+              systemInstruction,
+              responseMimeType: "application/json",
+              responseJsonSchema: leanGeminiScamJsonSchema,
+            },
+          }),
+          25_000
+        );
         outputText = resp.text?.trim();
       } catch {
         const geminiClient = new GoogleGenAI({ apiKey });
@@ -333,17 +340,16 @@ export async function POST(request: Request) {
       scannedAtIso: nowIso,
     } satisfies ScamScanResult);
   } catch (err) {
-    const safeErr =
-      err instanceof Error ? err.message.slice(0, 140) : "Upstream API error";
+    const classified = classifyUpstreamGeminiError(err);
     return NextResponse.json(
       {
-        mode: "api_error",
+        mode: classified.kind === "rate_limited" ? "rate_limited" : "api_error",
         modelUsed: model,
-        transparentError: `Live Gemini scan could not complete (${safeErr}). Showing verified local deterministic rule indicators instead.`,
+        transparentError: `Live Gemini scan could not complete (${classified.safeMessage}). Showing verified local deterministic rule indicators instead.`,
         ...deterministicResult,
         scannedAtIso: nowIso,
       } satisfies ScamScanResult,
-      { status: 200 }
+      { status: classified.status === 429 ? 429 : 200 }
     );
   }
 }

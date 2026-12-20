@@ -26,8 +26,8 @@ export const FICTIONAL_JURY_SCENARIOS: JuryDemoScenario[] = [
   {
     id: "scenario-1-salary",
     numberLabel: "Scenario 01",
-    title: "₹1,00,000 Salary Received (Held Until Confirmed)",
-    subtitle: "Fictional NEFT salary SMS — held in Pending Verification until confirmed once",
+    title: "₹1,00,000 Next-Cycle Salary Received (Held Until Confirmed)",
+    subtitle: "Fictional Jan 2027 NEFT salary SMS — reserves new cycle bills & savings once upon confirmation",
     categoryBadge: "Income",
     kind: "inbox_messages",
     messages: [
@@ -35,7 +35,7 @@ export const FICTIONAL_JURY_SCENARIOS: JuryDemoScenario[] = [
         sourceKind: "bank_sms",
         label: "HDFC Bank Salary SMS (Synthetic)",
         rawText:
-          "HDFC Bank: Rs. 1,00,000.00 credited to a/c XX4821 on 20-12-2026 at 09:15 AM by NEFT-INFOSYS TECH DEMO SALARY DEC. Ref: HDFCN2635400991.",
+          "HDFC Bank: Rs. 1,00,000.00 credited to a/c XX4821 on 01-01-2027 at 09:15 AM by NEFT-INFOSYS TECH DEMO SALARY JAN. Ref: HDFCN2700100991.",
       },
     ],
   },

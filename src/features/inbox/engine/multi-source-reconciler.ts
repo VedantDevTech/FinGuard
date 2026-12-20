@@ -1,5 +1,6 @@
 import { mapDetailedCategoryToLedger } from "@/features/finance/constants";
 import { formatINR } from "@/features/finance/currency";
+import { calculateSafeToSpend } from "@/features/finance/engine/safe-to-spend";
 import type {
   FinancialLedgerState,
   Transaction,
@@ -996,6 +997,58 @@ export function confirmPendingInboxCredit(
     item.classification === "reversal";
   const isSalary = item.creditSubtype === "salary";
 
+  // Check whether salary for `cycleMonth` (or a newer cycle) has ALREADY been processed!
+  const existingCycleSalaryTxn = isSalary
+    ? state.transactions.find(
+        (t) =>
+          t.kind === "income" &&
+          t.category === "salary" &&
+          t.cycleMonth === cycleMonth &&
+          t.verificationStatus !== "reversed"
+      )
+    : undefined;
+
+  const salaryAlreadyReflectedForCycle =
+    isSalary &&
+    !options.alreadyIncludedInOnboardingBalance &&
+    (Boolean(existingCycleSalaryTxn) ||
+      state.config.salaryReceivedForCycleMonth === cycleMonth ||
+      cycleMonth < state.config.activeCycleMonth);
+
+  // Prevent duplicate salary processing within an already-funded cycle!
+  if (salaryAlreadyReflectedForCycle) {
+    const nextInboxDup = (state.inboxItems ?? []).map((i) =>
+      i.id === inboxItemId
+        ? {
+            ...i,
+            verificationStatus: "corroborated" as const,
+            resolutionStatus: "merged_into_ledger" as const,
+            linkedTransactionId: existingCycleSalaryTxn?.id,
+            reconciliationExplanation: `Salary for cycle ${cycleMonth} is already reflected in your account balance — corroborated without duplicate balance or Safe-to-Spend inflation.`,
+          }
+        : i
+    );
+
+    const nextTxnsDup = existingCycleSalaryTxn
+      ? state.transactions.map((t) =>
+          t.id === existingCycleSalaryTxn.id
+            ? {
+                ...t,
+                verificationStatus: "corroborated" as const,
+                supportingEvidenceCount: (t.supportingEvidenceCount ?? 1) + 1,
+                updatedAtIso: nowIso,
+              }
+            : t
+        )
+      : state.transactions;
+
+    return {
+      ...state,
+      transactions: nextTxnsDup,
+      inboxItems: nextInboxDup,
+    };
+  }
+
   // Reconcile refund against matching original expense if present
   let matchedOriginalExpense: Transaction | undefined;
   if (isRefund) {
@@ -1102,35 +1155,90 @@ export function confirmPendingInboxCredit(
     return acc;
   });
 
-  // Update salary cycle config when confirmed salary arrives!
+  // Update salary cycle & reservations accurately when confirmed salary arrives!
   let nextConfig = { ...state.config };
   let nextObligations = state.obligations;
 
-  if (isSalary) {
+  if (isSalary && !options.alreadyIncludedInOnboardingBalance) {
     const isNewCycleMonth = cycleMonth > state.config.activeCycleMonth;
-    const [yr = 2026, mo = 12] = cycleMonth.split("-").map(Number);
-    const nextPayDate = new Date(
-      Date.UTC(yr, mo, state.config.salaryCreditDay || 1)
-    )
+    const [yr = 2027, mo = 1] = cycleMonth.split("-").map(Number);
+    const creditDay = Math.min(28, Math.max(1, state.config.salaryCreditDay || 1));
+    const nextPayDate = new Date(Date.UTC(yr, mo, creditDay))
       .toISOString()
       .slice(0, 10);
 
-    nextConfig = {
-      ...state.config,
-      monthlyNetSalaryPaise: amountPaise,
-      activeCycleMonth: isNewCycleMonth ? cycleMonth : state.config.activeCycleMonth,
-      referenceDateIso:
-        dateIso > state.config.referenceDateIso
-          ? dateIso
-          : state.config.referenceDateIso,
-      nextSalaryDateIso:
-        nextPayDate > dateIso ? nextPayDate : state.config.nextSalaryDateIso,
-    };
-
     if (isNewCycleMonth) {
-      nextObligations = state.obligations.map((ob) =>
-        ob.isRecurringMonthly ? { ...ob, paidPaise: 0, updatedAtIso: nowIso } : ob
+      // 1. Evaluate ending cycle BEFORE adding the new salary so we lock funded prior-cycle savings into Protected Savings
+      const priorBreakdown = calculateSafeToSpend(state);
+      const prevGoalRemaining = Math.max(
+        0,
+        state.config.monthlySavingsGoalPaise -
+          state.config.savedTowardsGoalThisCyclePaise
       );
+      const fundedPriorGoalPaise =
+        priorBreakdown.safeToSpendPaise >= 0
+          ? prevGoalRemaining
+          : Math.max(0, prevGoalRemaining + priorBreakdown.safeToSpendPaise);
+
+      // 2. Carry forward unpaid obligations from the ending cycle AND reserve new cycle recurring obligations ONCE
+      nextObligations = state.obligations
+        .map((ob) => {
+          const unpaidArrears = Math.max(0, ob.allocatedPaise - ob.paidPaise);
+          const baseline = ob.monthlyBaselinePaise ?? ob.allocatedPaise;
+          const origDay = Number(ob.dueDateIso.slice(8, 10)) || 25;
+          const maxDayInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
+          const clampedDay = String(
+            Math.min(Math.max(1, origDay), maxDayInMonth)
+          ).padStart(2, "0");
+
+          if (ob.isRecurringMonthly) {
+            return {
+              ...ob,
+              monthlyBaselinePaise: baseline,
+              allocatedPaise: unpaidArrears + baseline,
+              paidPaise: 0,
+              dueDateIso: `${cycleMonth}-${clampedDay}`,
+              updatedAtIso: nowIso,
+            };
+          }
+
+          return {
+            ...ob,
+            monthlyBaselinePaise: baseline,
+            allocatedPaise: unpaidArrears,
+            paidPaise: 0,
+            updatedAtIso: nowIso,
+          };
+        });
+
+      nextConfig = {
+        ...state.config,
+        monthlyNetSalaryPaise: amountPaise,
+        activeCycleMonth: cycleMonth,
+        salaryReceivedForCycleMonth: cycleMonth,
+        protectedSavingsPaise:
+          state.config.protectedSavingsPaise + fundedPriorGoalPaise,
+        savedTowardsGoalThisCyclePaise: 0,
+        referenceDateIso:
+          dateIso > state.config.referenceDateIso
+            ? dateIso
+            : state.config.referenceDateIso,
+        nextSalaryDateIso: nextPayDate,
+      };
+    } else {
+      // Same-cycle first salary credit: obligations & monthly savings goal are ALREADY reserved for activeCycleMonth!
+      // Do NOT blindly subtract or duplicate them again.
+      nextConfig = {
+        ...state.config,
+        monthlyNetSalaryPaise: amountPaise,
+        salaryReceivedForCycleMonth: cycleMonth,
+        referenceDateIso:
+          dateIso > state.config.referenceDateIso
+            ? dateIso
+            : state.config.referenceDateIso,
+        nextSalaryDateIso:
+          nextPayDate > dateIso ? nextPayDate : state.config.nextSalaryDateIso,
+      };
     }
   }
 

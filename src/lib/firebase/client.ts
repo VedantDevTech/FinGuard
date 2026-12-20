@@ -7,11 +7,22 @@ import {
 } from "firebase/app";
 import { getAuth, GoogleAuthProvider, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
+import { z } from "zod";
+
+const runtimePublicFirebaseSchema = z.object({
+  apiKey: z.string().min(10),
+  authDomain: z.string().min(5),
+  projectId: z.string().min(2),
+  storageBucket: z.string().optional(),
+  messagingSenderId: z.string().optional(),
+  appId: z.string().min(5),
+});
 
 interface FirebaseClientCache {
   app?: FirebaseApp;
   auth?: Auth;
   db?: Firestore;
+  runtimeOptions?: FirebaseOptions;
 }
 
 const globalForFirebaseClient = globalThis as typeof globalThis & {
@@ -19,17 +30,69 @@ const globalForFirebaseClient = globalThis as typeof globalThis & {
 };
 
 function readClientOptions(): FirebaseOptions {
+  const runtimeOpts = globalForFirebaseClient.__finguardFirebaseClient?.runtimeOptions;
   return {
-    apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() || undefined,
+    apiKey:
+      process.env.NEXT_PUBLIC_FIREBASE_API_KEY?.trim() ||
+      runtimeOpts?.apiKey ||
+      undefined,
     authDomain:
-      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() || undefined,
-    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() || undefined,
+      process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN?.trim() ||
+      runtimeOpts?.authDomain ||
+      undefined,
+    projectId:
+      process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID?.trim() ||
+      runtimeOpts?.projectId ||
+      undefined,
     storageBucket:
-      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() || undefined,
+      process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET?.trim() ||
+      runtimeOpts?.storageBucket ||
+      undefined,
     messagingSenderId:
-      process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() || undefined,
-    appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() || undefined,
+      process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID?.trim() ||
+      runtimeOpts?.messagingSenderId ||
+      undefined,
+    appId:
+      process.env.NEXT_PUBLIC_FIREBASE_APP_ID?.trim() ||
+      runtimeOpts?.appId ||
+      undefined,
   };
+}
+
+/**
+ * Hydrates public Firebase client configuration at runtime from `/api/config/firebase-public`
+ * when build-time `NEXT_PUBLIC_FIREBASE_*` variables were not embedded in the image.
+ */
+export async function hydrateRuntimeFirebasePublicConfig(): Promise<boolean> {
+  if (checkIsFirebaseClientConfigured()) {
+    return true;
+  }
+  if (typeof window === "undefined") {
+    return false;
+  }
+
+  try {
+    const res = await fetch("/api/config/firebase-public", {
+      method: "GET",
+      cache: "no-store",
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      configured?: boolean;
+      config?: unknown;
+    };
+    if (!data.configured || !data.config) return false;
+
+    const validated = runtimePublicFirebaseSchema.safeParse(data.config);
+    if (!validated.success) return false;
+
+    const cache = globalForFirebaseClient.__finguardFirebaseClient ?? {};
+    cache.runtimeOptions = validated.data;
+    globalForFirebaseClient.__finguardFirebaseClient = cache;
+    return checkIsFirebaseClientConfigured();
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -38,11 +101,17 @@ function readClientOptions(): FirebaseOptions {
 export function getMissingFirebaseClientKeys(): string[] {
   const opts = readClientOptions();
   const missing: string[] = [];
-  if (!opts.apiKey) missing.push("NEXT_PUBLIC_FIREBASE_API_KEY");
-  if (!opts.authDomain) missing.push("NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN");
-  if (!opts.projectId) missing.push("NEXT_PUBLIC_FIREBASE_PROJECT_ID");
-  if (!opts.appId) missing.push("NEXT_PUBLIC_FIREBASE_APP_ID");
+  if (!opts.apiKey) missingKeysPush(missing, "NEXT_PUBLIC_FIREBASE_API_KEY");
+  if (!opts.authDomain)
+    missingKeysPush(missing, "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN");
+  if (!opts.projectId)
+    missingKeysPush(missing, "NEXT_PUBLIC_FIREBASE_PROJECT_ID");
+  if (!opts.appId) missingKeysPush(missing, "NEXT_PUBLIC_FIREBASE_APP_ID");
   return missing;
+}
+
+function missingKeysPush(list: string[], key: string) {
+  list.push(key);
 }
 
 export function checkIsFirebaseClientConfigured(): boolean {

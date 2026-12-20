@@ -1,0 +1,40 @@
+# Cloud Build configuration for FinGuard AI (Google Cloud Run)
+# Builds the container image with public-only NEXT_PUBLIC_FIREBASE_* build arguments.
+# Private secrets (e.g., GEMINI_API_KEY) are NEVER passed here; they are mounted at
+# Cloud Run runtime from Google Secret Manager.
+steps:
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "${_IMAGE_URI}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_API_KEY=${_NEXT_PUBLIC_FIREBASE_API_KEY}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=${_NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_PROJECT_ID=${_NEXT_PUBLIC_FIREBASE_PROJECT_ID}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=${_NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=${_NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_FIREBASE_APP_ID=${_NEXT_PUBLIC_FIREBASE_APP_ID}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_APP_NAME=${_NEXT_PUBLIC_APP_NAME}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_APP_URL=${_NEXT_PUBLIC_APP_URL}"
+      - "."
+images:
+  - "${_IMAGE_URI}"
+substitutions:
+  _NEXT_PUBLIC_FIREBASE_API_KEY: ""
+  _NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: "finguard-c7d39.firebaseapp.com"
+  _NEXT_PUBLIC_FIREBASE_PROJECT_ID: "finguard-c7d39"
+  _NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: "finguard-c7d39.firebasestorage.app"
+  _NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "653041305906"
+  _NEXT_PUBLIC_FIREBASE_APP_ID: ""
+  _NEXT_PUBLIC_APP_NAME: "FinGuard AI"
+  _NEXT_PUBLIC_APP_URL: ""
+options:
+  logging: CLOUD_LOGGING_ONLY

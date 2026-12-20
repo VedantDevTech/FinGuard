@@ -35,6 +35,7 @@ import {
   createGoogleProvider,
   getFirebaseClientAuth,
   getMissingFirebaseClientKeys,
+  hydrateRuntimeFirebasePublicConfig,
 } from "./firebase-client";
 import {
   GENERIC_PASSWORD_RESET_MESSAGE,
@@ -177,11 +178,15 @@ const AuthContext = createContext<AuthContextValue>({
 });
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const isConfigured = checkIsFirebaseClientConfigured();
-  const missingClientKeys = useMemo(() => getMissingFirebaseClientKeys(), []);
+  const [isConfigured, setIsConfigured] = useState<boolean>(() =>
+    checkIsFirebaseClientConfigured()
+  );
+  const [missingClientKeys, setMissingClientKeys] = useState<string[]>(() =>
+    getMissingFirebaseClientKeys()
+  );
 
   const [user, setUser] = useState<AuthProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(isConfigured);
+  const [loading, setLoading] = useState<boolean>(true);
   const [onboardingStatus, setOnboardingStatus] =
     useState<OnboardingStateStatus>("unknown");
 
@@ -220,34 +225,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    const auth = getFirebaseClientAuth();
-    if (!auth) {
-      setLoading(false);
-      return;
-    }
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
 
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      fbUserRef.current = fbUser;
-      if (!fbUser) {
-        setUser(null);
-        setOnboardingStatus("unknown");
+    const bootstrapAuth = async () => {
+      let configured = checkIsFirebaseClientConfigured();
+      if (!configured) {
+        configured = await hydrateRuntimeFirebasePublicConfig();
+      }
+      if (!active) return;
+
+      setIsConfigured(configured);
+      setMissingClientKeys(getMissingFirebaseClientKeys());
+
+      const auth = getFirebaseClientAuth();
+      if (!auth) {
         setLoading(false);
         return;
       }
 
-      const mapped = mapFirebaseUser(fbUser);
-      setUser(mapped);
+      unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+        if (!active) return;
+        fbUserRef.current = fbUser;
+        if (!fbUser) {
+          setUser(null);
+          setOnboardingStatus("unknown");
+          setLoading(false);
+          return;
+        }
 
-      // Only query personal Firestore documents AFTER email verification is satisfied
-      if (mapped.emailVerified) {
-        await checkUidOnboarding(fbUser.uid);
-      } else {
-        setOnboardingStatus("incomplete");
-      }
-      setLoading(false);
-    });
+        const mapped = mapFirebaseUser(fbUser);
+        setUser(mapped);
 
-    return () => unsubscribe();
+        // Only query personal Firestore documents AFTER email verification is satisfied
+        if (mapped.emailVerified) {
+          await checkUidOnboarding(fbUser.uid);
+        } else {
+          setOnboardingStatus("incomplete");
+        }
+        setLoading(false);
+      });
+    };
+
+    void bootstrapAuth();
+
+    return () => {
+      active = false;
+      if (unsubscribe) unsubscribe();
+    };
   }, [checkUidOnboarding]);
 
   const signInWithGoogle = useCallback(
@@ -256,7 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!auth) {
         return {
           ok: false,
-          errorMessage: `Authentication awaits client configuration in .env.local (${missingClientKeys.join(", ")}).`,
+          errorMessage: `Authentication awaits client configuration (${missingClientKeys.join(", ")}).`,
         };
       }
 
@@ -270,6 +295,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const mapped = mapFirebaseUser(credential.user);
         setUser(mapped);
         clearPendingLink();
+
+        if (!mapped.emailVerified) {
+          setOnboardingStatus("incomplete");
+          return {
+            ok: true,
+            destination: "/verify-email",
+          };
+        }
 
         const additional = getAdditionalUserInfo(credential);
         const status = await checkUidOnboarding(credential.user.uid);

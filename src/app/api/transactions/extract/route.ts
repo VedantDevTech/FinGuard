@@ -26,6 +26,12 @@ import type {
   StagedImportTransaction,
 } from "@/features/transactions/types";
 import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
+import {
+  classifyUpstreamGeminiError,
+  enforceSlidingWindowRateLimit,
+  extractCallerRateKey,
+  withRequestTimeout,
+} from "@/lib/security/api-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -556,14 +562,31 @@ export async function POST(request: Request) {
   }
 
   const scope = formData.get("scope") === "personal" ? "personal" : "demo";
+  let verifiedUid: string | null = null;
   if (scope === "personal") {
     const verifiedUser = await requireVerifiedAuthUser(request);
     if (!verifiedUser) {
       return NextResponse.json(
-        { error: "Valid Firebase ID token required for personal statement import." },
+        { error: "Valid verified Firebase ID token required for personal statement import." },
         { status: 401 }
       );
     }
+    verifiedUid = verifiedUser.uid;
+  }
+
+  const callerKey = extractCallerRateKey(request, verifiedUid);
+  if (
+    !enforceSlidingWindowRateLimit({
+      routeName: "extract",
+      callerKey,
+      maxRequests: 15,
+      windowMs: 60_000,
+    })
+  ) {
+    return NextResponse.json(
+      { error: "Upload extraction rate limit reached (max 15/min). Please retry shortly." },
+      { status: 429 }
+    );
   }
 
   const fileEntry = formData.get("file");
@@ -736,22 +759,24 @@ export async function POST(request: Request) {
     }
 
     try {
-      const mmResult = await extractWithGeminiMultimodal({
-        bytes,
-        mimeType: "application/pdf",
-        fileName: fileEntry.name,
-        importSource: "pdf",
-        isCreditCardStatement,
-        merchantRules,
-        obligations,
-      });
+      const mmResult = await withRequestTimeout(
+        extractWithGeminiMultimodal({
+          bytes,
+          mimeType: "application/pdf",
+          fileName: fileEntry.name,
+          importSource: "pdf",
+          isCreditCardStatement,
+          merchantRules,
+          obligations,
+        }),
+        30_000
+      );
       return NextResponse.json(mmResult);
     } catch (err) {
-      const safeMsg =
-        err instanceof Error ? err.message.slice(0, 140) : "Extraction failed";
+      const classified = classifyUpstreamGeminiError(err);
       return NextResponse.json(
-        { error: `Multimodal PDF extraction could not complete: ${safeMsg}` },
-        { status: 502 }
+        { error: `Multimodal PDF extraction could not complete: ${classified.safeMessage}` },
+        { status: classified.status }
       );
     }
   }
@@ -776,22 +801,24 @@ export async function POST(request: Request) {
         : "image/webp";
 
   try {
-    const visionResult = await extractWithGeminiMultimodal({
-      bytes,
-      mimeType: imageMime,
-      fileName: fileEntry.name,
-      importSource: "image_receipt",
-      isCreditCardStatement,
-      merchantRules,
-      obligations,
-    });
+    const visionResult = await withRequestTimeout(
+      extractWithGeminiMultimodal({
+        bytes,
+        mimeType: imageMime,
+        fileName: fileEntry.name,
+        importSource: "image_receipt",
+        isCreditCardStatement,
+        merchantRules,
+        obligations,
+      }),
+      30_000
+    );
     return NextResponse.json(visionResult);
   } catch (err) {
-    const safeMsg =
-      err instanceof Error ? err.message.slice(0, 140) : "Vision scan failed";
+    const classified = classifyUpstreamGeminiError(err);
     return NextResponse.json(
-      { error: `Receipt vision scan could not complete: ${safeMsg}` },
-      { status: 502 }
+      { error: `Receipt vision scan could not complete: ${classified.safeMessage}` },
+      { status: classified.status }
     );
   }
 }

@@ -95,8 +95,10 @@ export interface EssentialObligation {
   id: string;
   title: string;
   category: ObligationCategory;
-  /** Reserved monthly allocation in paise */
+  /** Reserved allocation in paise (includes any carried-forward unpaid arrears) */
   allocatedPaise: Paise;
+  /** Baseline single-cycle recurring monthly amount in paise */
+  monthlyBaselinePaise?: Paise;
   /** Amount already paid/settled in the current salary cycle in paise */
   paidPaise: Paise;
   dueDateIso: string;
@@ -351,6 +353,8 @@ export interface SalaryAndSavingsConfig {
   userDisplayName: string;
   city: string;
   activeCycleMonth: string;
+  /** Cycle month (YYYY-MM) for which primary salary has already been reflected in balance */
+  salaryReceivedForCycleMonth?: string;
   referenceDateIso: string;
   nextSalaryDateIso: string;
   salaryCreditDay: number;
@@ -465,6 +469,8 @@ export interface SafeToSpendBreakdown {
   isShortfall: boolean;
   shortfallAmountPaise: Paise;
   daysUntilNextSalary: number;
+  isSalaryDelayed?: boolean;
+  salaryDelayedByDays?: number;
   dailySpendingAllowancePaise: Paise;
   healthStatus: "healthy" | "caution" | "shortfall";
   healthLabel: string;

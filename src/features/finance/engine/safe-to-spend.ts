@@ -10,6 +10,54 @@ import type {
 } from "../types";
 
 const MS_PER_DAY = 86_400_000;
+const DELAYED_SALARY_BUFFER_DAYS = 7;
+
+export interface SalaryTimingMetrics {
+  daysUntilNextSalary: number;
+  isSalaryDelayed: boolean;
+  salaryDelayedByDays: number;
+}
+
+/**
+ * Evaluates calendar days remaining before next payday AND detects delayed salary
+ * when `referenceDateIso` has passed `nextSalaryDateIso`.
+ * When salary is delayed, remaining Safe-to-Spend is paced conservatively across
+ * a 7-day buffer window rather than encouraging full spend in 1 day.
+ */
+export function evaluateSalaryTiming(
+  referenceDateIso: string,
+  nextSalaryDateIso: string
+): SalaryTimingMetrics {
+  const refParts = referenceDateIso.slice(0, 10).split("-").map(Number);
+  const nextParts = nextSalaryDateIso.slice(0, 10).split("-").map(Number);
+
+  const refUtc = Date.UTC(
+    refParts[0] ?? 2026,
+    (refParts[1] ?? 1) - 1,
+    refParts[2] ?? 1
+  );
+  const nextUtc = Date.UTC(
+    nextParts[0] ?? 2027,
+    (nextParts[1] ?? 1) - 1,
+    nextParts[2] ?? 1
+  );
+
+  if (refUtc > nextUtc) {
+    const delayedDays = Math.ceil((refUtc - nextUtc) / MS_PER_DAY);
+    return {
+      daysUntilNextSalary: Math.max(DELAYED_SALARY_BUFFER_DAYS, delayedDays),
+      isSalaryDelayed: true,
+      salaryDelayedByDays: delayedDays,
+    };
+  }
+
+  const diffDays = Math.ceil((nextUtc - refUtc) / MS_PER_DAY);
+  return {
+    daysUntilNextSalary: Math.max(1, diffDays),
+    isSalaryDelayed: false,
+    salaryDelayedByDays: 0,
+  };
+}
 
 /**
  * Calculates whole calendar days remaining before the next salary date.
@@ -19,14 +67,8 @@ export function calculateDaysUntilNextSalary(
   referenceDateIso: string,
   nextSalaryDateIso: string
 ): number {
-  const refParts = referenceDateIso.slice(0, 10).split("-").map(Number);
-  const nextParts = nextSalaryDateIso.slice(0, 10).split("-").map(Number);
-
-  const refUtc = Date.UTC(refParts[0] ?? 2026, (refParts[1] ?? 1) - 1, refParts[2] ?? 1);
-  const nextUtc = Date.UTC(nextParts[0] ?? 2027, (nextParts[1] ?? 1) - 1, nextParts[2] ?? 1);
-
-  const diffDays = Math.ceil((nextUtc - refUtc) / MS_PER_DAY);
-  return Math.max(1, diffDays);
+  return evaluateSalaryTiming(referenceDateIso, nextSalaryDateIso)
+    .daysUntilNextSalary;
 }
 
 /**
@@ -157,10 +199,11 @@ export function calculateSafeToSpend(
   const isShortfall = safeToSpendPaise < 0;
   const shortfallAmountPaise = isShortfall ? Math.abs(safeToSpendPaise) : 0;
 
-  const daysUntilNextSalary = calculateDaysUntilNextSalary(
+  const timing = evaluateSalaryTiming(
     config.referenceDateIso,
     config.nextSalaryDateIso
   );
+  const { daysUntilNextSalary, isSalaryDelayed, salaryDelayedByDays } = timing;
 
   const dailySpendingAllowancePaise =
     safeToSpendPaise > 0
@@ -173,6 +216,9 @@ export function calculateSafeToSpend(
   if (isShortfall) {
     healthStatus = "shortfall";
     healthLabel = "Projected Shortfall — Commitments Exceed Liquid Buffer";
+  } else if (isSalaryDelayed) {
+    healthStatus = "caution";
+    healthLabel = `Salary Delayed (${salaryDelayedByDays}d) — Pacing Remaining Buffer`;
   } else if (
     config.monthlyNetSalaryPaise > 0 &&
     safeToSpendPaise < Math.round(config.monthlyNetSalaryPaise * 0.08)
@@ -201,6 +247,8 @@ export function calculateSafeToSpend(
     isShortfall,
     shortfallAmountPaise,
     daysUntilNextSalary,
+    isSalaryDelayed,
+    salaryDelayedByDays,
     dailySpendingAllowancePaise,
     healthStatus,
     healthLabel,
@@ -379,6 +427,17 @@ export function deriveFinancialAlerts(
   breakdown: SafeToSpendBreakdown
 ): FinancialAlert[] {
   const alerts: FinancialAlert[] = [];
+
+  if (breakdown.isSalaryDelayed && (breakdown.salaryDelayedByDays ?? 0) > 0) {
+    alerts.push({
+      id: "alert-salary-delayed",
+      severity: "warning",
+      title: `Expected Salary Delayed by ${breakdown.salaryDelayedByDays} Day${breakdown.salaryDelayedByDays === 1 ? "" : "s"}`,
+      description:
+        "Your expected salary credit date has passed without a confirmed salary inflow. FinGuard is conservatively pacing your remaining Safe-to-Spend buffer until your salary arrives.",
+      metricLabel: "Salary Delay Guard",
+    });
+  }
 
   if (breakdown.isShortfall) {
     alerts.push({

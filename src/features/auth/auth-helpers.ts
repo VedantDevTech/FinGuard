@@ -137,11 +137,5 @@ export function mapFirebaseAuthErrorCode(
 }
 
 export function isFirebaseUserVerified(fbUser: User): boolean {
-  if (fbUser.emailVerified) {
-    return true;
-  }
-  const hasGoogleProvider = fbUser.providerData.some(
-    (p) => p?.providerId === "google.com"
-  );
-  return hasGoogleProvider && fbUser.emailVerified !== false;
+  return fbUser.emailVerified === true;
 }

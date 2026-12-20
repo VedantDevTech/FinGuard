@@ -144,6 +144,13 @@ describe("Authentication Enhancement — Email/Password, Verification, Linking &
       } as unknown as User;
       expect(isFirebaseUserVerified(verifiedEmailUser)).toBe(true);
 
+      const unverifiedGoogleUser = {
+        uid: "u-google-unverified",
+        emailVerified: false,
+        providerData: [{ providerId: "google.com" }],
+      } as unknown as User;
+      expect(isFirebaseUserVerified(unverifiedGoogleUser)).toBe(false);
+
       const googleUser = {
         uid: "u-google-1",
         emailVerified: true,
@@ -257,15 +264,29 @@ describe("Authentication Enhancement — Email/Password, Verification, Linking &
       expect(verifiedBody.emailVerified).toBe(true);
     });
 
-    it("enforces email_verified in firestore.rules while preserving verified Google OAuth", () => {
+    it("enforces email_verified in firestore.rules and rejects unverified Google tokens", () => {
       const rules = fs.readFileSync(
         path.join(process.cwd(), "firestore.rules"),
         "utf8"
       );
       expect(rules).toContain("request.auth.token.email_verified == true");
-      expect(rules).toContain(
+      expect(rules).not.toContain(
         "request.auth.token.firebase.sign_in_provider == 'google.com'"
       );
+
+      expect(
+        isDecodedTokenEmailVerified({
+          uid: "g-unverified",
+          aud: "finguard-c7d39",
+          iss: "https://securetoken.google.com/finguard-c7d39",
+          auth_time: 1,
+          exp: 2,
+          iat: 1,
+          sub: "g-unverified",
+          email_verified: false,
+          firebase: { identities: {}, sign_in_provider: "google.com" },
+        })
+      ).toBe(false);
 
       expect(
         isDecodedTokenEmailVerified({

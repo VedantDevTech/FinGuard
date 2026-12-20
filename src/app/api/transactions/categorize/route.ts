@@ -2,6 +2,12 @@ import { GoogleGenAI } from "@google/genai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireVerifiedAuthUser } from "@/lib/firebase/server-auth-guard";
+import {
+  classifyUpstreamGeminiError,
+  enforceSlidingWindowRateLimit,
+  extractCallerRateKey,
+  withRequestTimeout,
+} from "@/lib/security/api-protection";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -119,14 +125,35 @@ export async function POST(request: Request) {
 
   const { scope, items } = parsed.data;
 
+  let verifiedUid: string | null = null;
   if (scope === "personal") {
     const verifiedUser = await requireVerifiedAuthUser(request);
     if (!verifiedUser) {
       return NextResponse.json(
-        { error: "Valid Firebase ID token required for personal categorization." },
+        { error: "Valid verified Firebase ID token required for personal categorization." },
         { status: 401 }
       );
     }
+    verifiedUid = verifiedUser.uid;
+  }
+
+  const callerKey = extractCallerRateKey(request, verifiedUid);
+  if (
+    !enforceSlidingWindowRateLimit({
+      routeName: "categorize",
+      callerKey,
+      maxRequests: 20,
+      windowMs: 60_000,
+    })
+  ) {
+    return NextResponse.json(
+      {
+        mode: "rate_limited",
+        error: "Categorization rate limit reached. Try again in a minute.",
+        results: [],
+      },
+      { status: 429 }
+    );
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -208,15 +235,18 @@ export async function POST(request: Request) {
           apiKey,
           apiVersion: "v1",
         });
-        const resp = await vertexClient.models.generateContent({
-          model,
-          contents: prompt,
-          config: {
-            systemInstruction,
-            responseMimeType: "application/json",
-            responseJsonSchema: cleanSchema,
-          },
-        });
+        const resp = await withRequestTimeout(
+          vertexClient.models.generateContent({
+            model,
+            contents: prompt,
+            config: {
+              systemInstruction,
+              responseMimeType: "application/json",
+              responseJsonSchema: cleanSchema,
+            },
+          }),
+          25_000
+        );
         outputText = resp.text?.trim();
       } catch {
         const geminiClient = new GoogleGenAI({ apiKey });
@@ -262,10 +292,15 @@ export async function POST(request: Request) {
       modelUsed: model,
       results: validated.results,
     });
-  } catch {
-    return NextResponse.json({
-      mode: "api_error",
-      results: [],
-    });
+  } catch (err) {
+    const classified = classifyUpstreamGeminiError(err);
+    return NextResponse.json(
+      {
+        mode: "api_error",
+        error: classified.safeMessage,
+        results: [],
+      },
+      { status: classified.status === 429 ? 429 : classified.status === 503 ? 503 : 200 }
+    );
   }
 }

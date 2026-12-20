@@ -347,6 +347,7 @@ describe("Phase 2 — Persistence Security, Onboarding Compiler & Auth Guards", 
         iat: 1700000000,
         sub: "verified-user-uid-77",
         email: "ananya@example.com",
+        email_verified: true,
         name: "Ananya Deshmukh",
         firebase: { identities: {}, sign_in_provider: "google.com" },
       });
@@ -424,6 +425,7 @@ describe("Phase 2 — Persistence Security, Onboarding Compiler & Auth Guards", 
         exp: 1900000000,
         iat: 1700000000,
         sub: "verified-user-uid-77",
+        email_verified: true,
         firebase: { identities: {}, sign_in_provider: "google.com" },
       });
 

@@ -18,18 +18,11 @@ export type ServerAuthInspection =
 
 /**
  * Determines whether a decoded Firebase ID token has a verified email address.
- * - Email/password users (`sign_in_provider === "password"`) MUST have `email_verified === true`.
- * - Google OAuth users (`sign_in_provider === "google.com"`) are verified unless explicitly marked `false`.
+ * Strictly requires `email_verified === true` across ALL authentication providers
+ * (including Google provider accounts where `email_verified` may be `false`).
  */
 export function isDecodedTokenEmailVerified(decoded: DecodedIdToken): boolean {
-  const provider = decoded.firebase?.sign_in_provider ?? null;
-  if (decoded.email_verified === true) {
-    return true;
-  }
-  if (provider === "google.com" && decoded.email_verified !== false) {
-    return true;
-  }
-  return false;
+  return decoded.email_verified === true;
 }
 
 /**
