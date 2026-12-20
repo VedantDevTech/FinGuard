@@ -16,6 +16,8 @@ export type InboxSourceKind =
   | "qr_image"
   | "financial_document"
   | "bank_statement"
+  | "account_aggregator"
+  | "android_companion"
   | "manual_entry";
 
 export type SourceReliabilityTier =
@@ -250,6 +252,13 @@ export interface SecurityPreferences {
   unknownBeneficiaryThresholdPaise: Paise; // Default ₹5,000
   rapidTransactionCountThreshold: number; // Default 5
   rapidTransactionWindowMinutes: number; // Default 2
+  /** Sleep Guard (Active Monitoring & Alerting during user sleeping hours) */
+  sleepGuardEnabled?: boolean; // Default true
+  sleepWindowStartHour?: number; // Default 23
+  sleepWindowEndHour?: number; // Default 6
+  sleepGuardAlertThresholdPaise?: Paise; // Default ₹1,500
+  microTransactionThresholdPaise?: Paise; // Default ₹50
+  creditCardSpikeThresholdPaise?: Paise; // Default ₹15,000
   updatedAtIso: string;
 }
 

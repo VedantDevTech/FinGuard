@@ -2,6 +2,10 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import type {
+  FinancialConnectionId,
+  NormalizedAaAccountPayload,
+} from "@/features/connections/types";
 import { createInitialDemoLedgerState } from "@/features/finance/data/synthetic-indian-data";
 import {
   applyAddTransaction,
@@ -25,8 +29,11 @@ import type {
 } from "@/features/finance/types";
 import {
   confirmPendingInboxCredit,
+  deleteImportedDataBySourceInLedger,
+  ingestAccountAggregatorPayloadToLedger,
   ingestFinancialMessageToLedger,
   splitSupportingEvidenceToNewTransaction,
+  updateConnectionStatusInLedger,
 } from "@/features/inbox/engine/multi-source-reconciler";
 import type {
   InboxSourceKind,
@@ -63,6 +70,15 @@ interface FinGuardStoreState {
   ) => void;
   dismissInboxItem: (inboxItemId: string) => void;
   splitEvidence: (evidenceId: string) => void;
+  ingestAaPayload: (
+    accounts: NormalizedAaAccountPayload[],
+    isAuthoritativeBankFeed?: boolean
+  ) => void;
+  updateConnectionStatus: (
+    connectionId: FinancialConnectionId,
+    patch: Parameters<typeof updateConnectionStatusInLedger>[2]
+  ) => void;
+  deleteImportedDataBySource: (sourceKind: InboxSourceKind) => void;
   saveSecurityPreferences: (prefs: SecurityPreferences) => void;
   resolveSecurityAlert: (
     alertId: string,
@@ -153,6 +169,30 @@ export const useFinGuardStore = create<FinGuardStoreState>()(
             state.ledger,
             evidenceId
           ),
+        })),
+
+      ingestAaPayload: (accounts, isAuthoritativeBankFeed = false) =>
+        set((state) => {
+          const { nextState } = ingestAccountAggregatorPayloadToLedger({
+            state: state.ledger,
+            accounts,
+            isAuthoritativeBankFeed,
+          });
+          return { ledger: nextState };
+        }),
+
+      updateConnectionStatus: (connectionId, patch) =>
+        set((state) => ({
+          ledger: updateConnectionStatusInLedger(
+            state.ledger,
+            connectionId,
+            patch
+          ),
+        })),
+
+      deleteImportedDataBySource: (sourceKind) =>
+        set((state) => ({
+          ledger: deleteImportedDataBySourceInLedger(state.ledger, sourceKind),
         })),
 
       saveSecurityPreferences: (prefs) =>

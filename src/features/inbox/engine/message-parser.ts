@@ -224,9 +224,10 @@ function extractCounterpartyFromMessage(rawText: string): {
     bankRef = refMatch[1];
   }
 
-  // Extract merchant phrase ("paid to Swiggy", "trf to RAJESH SHARMA", "at AMAZON", "to MYNTRA DESIGNS", "by MYNTRA DESIGNS")
+  // Extract merchant phrase ("paid to Swiggy", "trf to RAJESH SHARMA", "at AMAZON", "Swiggy Order", "Merchant: Swiggy")
   const merchantPatterns = [
     /\b(?:paid\s+to|sent\s+to|trf\s+to|transfer(?:red)?\s+to|spent\s+(?:on\s+[\w\s]+)?at|purchase\s+at|towards|merchant[:\s]+)\s+([A-Za-z0-9][A-Za-z0-9\s.&'-]{1,42}?)(?=\s*(?:on\b|at\b|ref\b|upi\b|via\b|using\b|avl\b|bal\b|rs\b|inr\b|₹|\.|,|\(|;|$))/i,
+    /\b([A-Za-z][A-Za-z0-9\s.&'-]{2,28}?)\s+(?:order\s*(?:receipt|total|confirmed|summary)|tax\s*invoice|receipt)\b/i,
     /\b(?:to|by)\s+(?!(?:a\/c|acct|account|your|self|vpa)\b)([A-Za-z0-9][A-Za-z0-9\s.&'-]{1,42}?)(?=\s*(?:on\b|at\b|ref\b|upi\b|via\b|using\b|avl\b|bal\b|rs\b|inr\b|₹|\.|,|\(|;|$))/i,
     /\b([A-Z][A-Z0-9\s&]{2,32})\s+credited\b/,
     /\bfrom\s+(?!(?:a\/c|acct|account|your)\b)([A-Za-z0-9][A-Za-z0-9\s.&'-]{2,36}?)(?=\s*(?:on\b|at\b|ref\b|upi\b|via\b|avl\b|bal\b|\.|,|\(|$))/i,
@@ -364,13 +365,23 @@ export function parseFinancialMessageDeterministic(params: {
     detectedDomains.some(
       (d) =>
         /\b(bit\.ly|tinyurl\.com|rb\.gy|t\.me|shorturl)\b/.test(d) ||
-        /(?:sbi|hdfc|icici|axis|kyc|reward|ebill|refund)[a-z0-9-]*\.(?:xyz|top|click|online|site|info|live|buzz|in\.net)/i.test(
+        /(?:sbi|hdfc|icici|axis|kyc|reward|ebill|refund|salary|payroll)[a-z0-9-]*\.(?:xyz|top|click|online|site|info|live|buzz|in\.net)/i.test(
           d
         )
     )
   ) {
     heuristicRiskIndicators.push(
       `Suspicious lookalike or shortened domain (${detectedDomains.join(", ")})`
+    );
+  }
+  if (
+    /\b(salary|payroll)\b/i.test(clean) &&
+    /\b(click\s*(?:here|link)|claim\s*(?:your\s*)?salary|processing\s*fee|verify\s*bank\s*password|enter\s*upi\s*pin)\b/i.test(
+      clean
+    )
+  ) {
+    heuristicRiskIndicators.push(
+      "Spoofed / fake salary credit lure demanding link click, fee, or PIN"
     );
   }
 

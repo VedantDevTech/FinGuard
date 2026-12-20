@@ -24,7 +24,7 @@ $$\text{Safe-to-Spend} = \text{Eligible Liquid Balances} - \text{Protected Savin
 ## 2. Cross-Project Cloud, Multi-Source Inbox & Shield Architecture
 
 - **Firebase Authentication & Cloud Firestore Project:** `finguard-c7d39` (`finguard-c7d39.firebaseapp.com`)
-- **Google Cloud Run & Gemini API Host Project:** `geminisprints26pnq-4906` (`asia-south1`, `gemini-helium`)
+- **Google Cloud Run & Gemini API Host Project:** `geminisprints26pnq-4906` (`asia-south1`, `gemini-helium`, live service `https://finguard-ai-7697654769.asia-south1.run.app`)
 
 ```mermaid
 flowchart LR
@@ -96,12 +96,22 @@ flowchart LR
    - Enforces verified email (`email_verified == true`) across client protected routes (gating unverified email accounts at `/verify-email` with 60s resend cooldown and `reload()` + `getIdToken(true)` token refresh), server `requireVerifiedAuthUser` API guards, and `firestore.rules`.
    - Protects existing UIDs from duplicate profiles by supporting cross-provider `linkWithCredential` **only after** the user authenticates with their existing provider, and uses non-enumerating generic confirmation messages on `/forgot-password`.
 
+5. **Automatic Financial Integrations, Salary-Cycle Rollover & Cloud Run Production Hardening (`src/features/connections/`, `mobile-android/`)**:
+   - **Financial Connections Center (`/connections`, `/demo/connections`)**: Manages Setu Account Aggregator v2 (`Sandbox` API / synthetic ReBIT fixtures), optional read-only Gmail sync (`gmail.readonly` OAuth + AES-256-GCM server token vault + incremental `users.history.list`), isolated Kotlin Android Companion (`mobile-android/`), and Direct Bank Partner interfaces (`Coming Soon`).
+   - **Salary-Cycle Reservation Engine**: Prevents duplicate same-cycle salary addition, carries forward only unpaid arrears into new salary cycles while reserving new cycle recurring obligations and savings targets once, and detects delayed paydays.
+   - **Cloud Run Production Hardening**: Public-only `NEXT_PUBLIC_FIREBASE_*` Docker build `ARG`s + `/api/config/firebase-public` runtime fallback, `/api/health` readiness check, Secret Manager `GEMINI_API_KEY` binding on least-privilege `finguard-run-sa`, and sliding-window rate limits + upstream timeouts across all AI routes.
+
 ---
 
 ## 3. Feature-Based Directory Structure
 
 ```text
-firestore.rules                            # Strict owner-only rules for users/{uid} + 17 subcollections
+firestore.rules                            # Strict verified-email owner-only rules (users/{uid} + 18 subcollections)
+cloudbuild.yaml                            # Cloud Build config (public Firebase build args only; zero private secrets)
+mobile-android/                            # Isolated native Kotlin + Jetpack Compose companion app
+docs/
+├── FINANCIAL_INTEGRATIONS.md              # Gmail OAuth, Setu AA v2, Android companion & Direct Bank guide
+└── IMPLEMENTATION_REPORT.md               # Complete milestone, test, audit & Cloud Run verification log
 public/
 ├── finguard-logo.png                      # Official F-Shield transparent square logo
 └── samples/                               # 7 clearly labeled fictional sample CSV/PDF/PNG/QR files

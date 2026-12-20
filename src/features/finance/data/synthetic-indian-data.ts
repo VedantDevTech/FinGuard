@@ -1,3 +1,4 @@
+import { createDefaultFinancialConnections } from "@/features/connections/direct-bank/bank-connector";
 import { rupeesToPaise } from "../currency";
 import type { FinancialLedgerState } from "../types";
 
@@ -684,5 +685,6 @@ export function createInitialDemoLedgerState(): FinancialLedgerState {
         riskStatus: "normal",
       },
     ],
+    connections: createDefaultFinancialConnections(),
   };
 }

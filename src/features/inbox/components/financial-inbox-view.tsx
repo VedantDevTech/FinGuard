@@ -142,6 +142,8 @@ const SOURCE_LABELS: Record<InboxSourceKind, string> = {
   qr_image: "UPI QR Scan",
   financial_document: "Document",
   bank_statement: "Statement",
+  account_aggregator: "Account Aggregator",
+  android_companion: "Android Companion",
   manual_entry: "Manual Entry",
 };
 

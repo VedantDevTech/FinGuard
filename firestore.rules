@@ -167,7 +167,7 @@ service cloud.firestore {
         allow read, write: if isOwner(userId);
       }
 
-      // User-Configurable Adaptive Security Thresholds
+      // User-Configurable Adaptive Security Thresholds & Sleep Guard
       match /securityPreferences/{prefId} {
         allow read: if isOwner(userId);
         allow create, update: if isOwner(userId)
@@ -175,6 +175,11 @@ service cloud.firestore {
           && request.resource.data.largeTransactionThresholdPaise is int
           && request.resource.data.unknownBeneficiaryThresholdPaise is int;
         allow delete: if isOwner(userId);
+      }
+
+      // Financial Connections Metadata (never stores raw OAuth tokens or bank credentials)
+      match /connections/{connectionId} {
+        allow read, write: if isOwner(userId);
       }
     }
 

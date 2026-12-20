@@ -24,3 +24,4 @@ coverage/
 secrets/
 npm-debug.log*
 docs/screenshots/
+mobile-android/

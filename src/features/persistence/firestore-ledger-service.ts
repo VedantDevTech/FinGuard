@@ -45,10 +45,19 @@ import type {
   BalanceReconciliationMode,
   StagedImportTransaction,
 } from "@/features/transactions/types";
+import { createDefaultFinancialConnections } from "@/features/connections/direct-bank/bank-connector";
+import type {
+  FinancialConnectionId,
+  FinancialConnectionRecord,
+  NormalizedAaAccountPayload,
+} from "@/features/connections/types";
 import {
   confirmPendingInboxCredit,
+  deleteImportedDataBySourceInLedger,
+  ingestAccountAggregatorPayloadToLedger,
   ingestFinancialMessageToLedger,
   splitSupportingEvidenceToNewTransaction,
+  updateConnectionStatusInLedger,
 } from "@/features/inbox/engine/multi-source-reconciler";
 import type {
   FinancialInboxItem,
@@ -697,6 +706,7 @@ export async function loadUserFinancialWorkspace(
     evidenceSnap,
     secAlertsSnap,
     secPrefsSnap,
+    connectionsSnap,
   ] = await Promise.all([
     getDoc(doc(db, "users", uid)),
     getDoc(doc(db, "users", uid, "preferences", "main")),
@@ -713,6 +723,7 @@ export async function loadUserFinancialWorkspace(
     getDocs(collection(db, "users", uid, "transactionEvidence")),
     getDocs(collection(db, "users", uid, "securityAlerts")),
     getDoc(doc(db, "users", uid, "securityPreferences", "main")),
+    getDocs(collection(db, "users", uid, "connections")),
   ]);
 
   const profile = profileSnap.exists()
@@ -771,6 +782,16 @@ export async function loadUserFinancialWorkspace(
     ? (secPrefsSnap.data() as SecurityPreferences)
     : { ...DEFAULT_SECURITY_PREFERENCES };
 
+  const defaultConnections = createDefaultFinancialConnections();
+  const storedConnMap = new Map<string, FinancialConnectionRecord>();
+  for (const d of connectionsSnap.docs) {
+    const rec = d.data() as FinancialConnectionRecord;
+    storedConnMap.set(rec.id, rec);
+  }
+  const connections = defaultConnections.map(
+    (def) => storedConnMap.get(def.id) ?? def
+  );
+
   const hasAnyFinancialData =
     accounts.some((a) => a.accountType !== "cash_wallet") ||
     obligations.length > 0 ||
@@ -797,6 +818,7 @@ export async function loadUserFinancialWorkspace(
       transactionEvidence,
       securityAlerts,
       securityPreferences,
+      connections,
     },
     hasAnyFinancialData,
   };
@@ -1709,4 +1731,126 @@ export async function resolveUserSecurityAlertInFirestore(
     );
   }
   return { ...currentLedger, securityAlerts: nextAlerts };
+}
+
+export async function updateUserConnectionInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  connectionId: FinancialConnectionId,
+  patch: Parameters<typeof updateConnectionStatusInLedger>[2]
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const baseWithDefaults: FinancialLedgerState = {
+    ...currentLedger,
+    connections:
+      currentLedger.connections && currentLedger.connections.length > 0
+        ? currentLedger.connections
+        : createDefaultFinancialConnections(),
+  };
+  const nextLedger = updateConnectionStatusInLedger(
+    baseWithDefaults,
+    connectionId,
+    patch
+  );
+  const updatedRec = (nextLedger.connections ?? []).find(
+    (c) => c.id === connectionId
+  );
+  if (updatedRec) {
+    const db = requireDb();
+    await setDoc(
+      doc(db, "users", uid, "connections", connectionId),
+      sanitizeForFirestore(updatedRec)
+    );
+  }
+  return nextLedger;
+}
+
+export async function ingestUserAaPayloadInFirestore(params: {
+  authUid: string;
+  currentLedger: FinancialLedgerState;
+  accounts: NormalizedAaAccountPayload[];
+  isAuthoritativeBankFeed?: boolean;
+}): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(params.authUid, params.authUid);
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+
+  const { nextState } = ingestAccountAggregatorPayloadToLedger({
+    state: params.currentLedger,
+    accounts: params.accounts,
+    isAuthoritativeBankFeed: params.isAuthoritativeBankFeed,
+  });
+
+  const batch = writeBatch(db);
+  for (const item of (nextState.inboxItems ?? []).slice(0, 40)) {
+    batch.set(
+      doc(db, "users", uid, "financialInbox", item.id),
+      sanitizeForFirestore(item)
+    );
+  }
+  for (const ev of (nextState.transactionEvidence ?? []).slice(0, 40)) {
+    batch.set(
+      doc(db, "users", uid, "transactionEvidence", ev.id),
+      sanitizeForFirestore(ev)
+    );
+  }
+  for (const txn of nextState.transactions.slice(0, 40)) {
+    batch.set(
+      doc(db, "users", uid, "transactions", txn.id),
+      sanitizeForFirestore({ ...txn, updatedAtIso: nowIso })
+    );
+  }
+  for (const acc of nextState.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+  await batch.commit();
+  return nextState;
+}
+
+export async function deleteUserImportedDataBySourceInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  sourceKind: InboxSourceKind
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const nextLedger = deleteImportedDataBySourceInLedger(
+    currentLedger,
+    sourceKind
+  );
+  const remainingTxnIds = new Set(nextLedger.transactions.map((t) => t.id));
+  const remainingInboxIds = new Set(
+    (nextLedger.inboxItems ?? []).map((i) => i.id)
+  );
+  const remainingEvIds = new Set(
+    (nextLedger.transactionEvidence ?? []).map((e) => e.id)
+  );
+
+  const batch = writeBatch(db);
+  for (const t of currentLedger.transactions) {
+    if (!remainingTxnIds.has(t.id)) {
+      batch.delete(doc(db, "users", uid, "transactions", t.id));
+    }
+  }
+  for (const i of currentLedger.inboxItems ?? []) {
+    if (!remainingInboxIds.has(i.id)) {
+      batch.delete(doc(db, "users", uid, "financialInbox", i.id));
+    }
+  }
+  for (const e of currentLedger.transactionEvidence ?? []) {
+    if (!remainingEvIds.has(e.id)) {
+      batch.delete(doc(db, "users", uid, "transactionEvidence", e.id));
+    }
+  }
+  for (const acc of nextLedger.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore(acc)
+    );
+  }
+  await batch.commit();
+  return nextLedger;
 }

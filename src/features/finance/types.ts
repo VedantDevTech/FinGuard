@@ -1,4 +1,5 @@
 import type { Paise } from "./currency";
+import type { FinancialConnectionRecord } from "@/features/connections/types";
 import type {
   FinancialInboxItem,
   SecurityAlertNotification,
@@ -231,6 +232,8 @@ export type TransactionImportSource =
   | "bank_sms"
   | "transaction_email"
   | "upi_notification"
+  | "account_aggregator"
+  | "android_companion"
   | "synthetic_demo";
 
 export type TransactionExecutionStatus =
@@ -447,6 +450,7 @@ export interface FinancialLedgerState {
   transactionEvidence?: TransactionSupportingEvidence[];
   securityAlerts?: SecurityAlertNotification[];
   securityPreferences?: SecurityPreferences;
+  connections?: FinancialConnectionRecord[];
 }
 
 export interface SafeToSpendBreakdown {

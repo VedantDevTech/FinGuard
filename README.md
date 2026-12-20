@@ -3,6 +3,15 @@
 > **Know what you can truly afford.**  
 > Proactive financial intelligence, multi-source financial inbox reconciliation, FinGuard Shield scam & QR protection, and deterministic **Safe-to-Spend** guardian for Indian users — built for **Google Gemini 4 Sprints** (Finance Track).
 
+## Live Deployment (Google Cloud Run — `asia-south1`)
+
+- **Live Production Application:** https://finguard-ai-7697654769.asia-south1.run.app
+- **Direct Jury Evaluation Workspace (Synthetic Demo):** https://finguard-ai-7697654769.asia-south1.run.app/demo
+- **Jury Financial Inbox & 8 Scenarios:** https://finguard-ai-7697654769.asia-south1.run.app/demo/inbox
+- **Jury Connections Center (Setu AA Sandbox):** https://finguard-ai-7697654769.asia-south1.run.app/demo/connections
+- **Jury FinGuard Shield (Live `gemini-helium` & QR Guard):** https://finguard-ai-7697654769.asia-south1.run.app/demo/security
+- **Service Health Check:** https://finguard-ai-7697654769.asia-south1.run.app/api/health
+
 ---
 
 ## Overview
@@ -29,12 +38,14 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 | `/onboarding` | 7-step personalized financial setup with `Save & Continue Later` & auto-resume |
 | `/dashboard` | Protected personal financial overview backed by Cloud Firestore (`users/{uid}/...`) |
 | `/inbox` | Protected Multi-Source Financial Inbox (SMS, email, UPI alert, QR & receipt reconciliation + salary confirmation) |
-| `/security` | Protected FinGuard Shield (Gemini scam scanner, fake-credit verifier, local UPI QR guard, risk preferences & `1930` help) |
+| `/connections` | Protected Financial Connections Center (Setu AA v2 Sandbox, Gmail OAuth v1 sync, Companion & Direct Bank catalog) |
+| `/security` | Protected FinGuard Shield (Gemini scam scanner, Sleep Guard, fake-credit verifier, local UPI QR guard & `1930` help) |
 | `/transactions` | Protected transaction management, 6-step statement/receipt import, merchant memory & expense analytics |
 | `/settings` | Protected profile, salary, accounts, cards, bills, savings goals, **Financial Connections** & logout |
 | `/demo` | Isolated synthetic Indian evaluation overview (unadvertised on public landing page) |
 | `/demo/inbox` | Isolated evaluation Multi-Source Financial Inbox with **8 one-click fictional Jury Scenarios** |
-| `/demo/security` | Isolated evaluation FinGuard Shield scam scanner, fake-credit verifier & sample UPI QR guard |
+| `/demo/connections` | Isolated evaluation Financial Connections Center & Setu AA v2 Sandbox lifecycle |
+| `/demo/security` | Isolated evaluation FinGuard Shield scam scanner, Sleep Guard, fake-credit verifier & sample UPI QR guard |
 | `/demo/transactions` | Isolated evaluation transactions, 6-step import wizard & downloadable sample files |
 
 ---
@@ -46,7 +57,7 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 - **Authentication & Database:** Firebase Authentication (Email/Password + Google OAuth, mandatory email verification & cross-provider `linkWithCredential`) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
 - **Multi-Source Ingestion & Security:** Deterministic Indian SMS/Email/UPI parser, `jsQR` (local UPI QR decoding), `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` structured scam/categorization/vision endpoints
 - **UI & Visualizations:** React 19, Tailwind CSS v4, Radix UI / shadcn primitives, Lucide Icons, Framer Motion, Recharts
-- **Validation & Testing:** Zod v4, Vitest (**64 automated tests across 8 suites**, including all Phase 1, Phase 2, Phase 3, Phase 3.5 & Email/Password Auth suites)
+- **Validation & Testing:** Zod v4, Vitest (**78 automated tests across 10 suites**, including all Phase 1–4B financial, auth, salary-cycle, and 5-source integration acceptance suites)
 
 ---
 
@@ -77,10 +88,10 @@ The following roadmap capabilities are **planned** (never claimed as currently l
 npm install
 cp .env.example .env.local   # Populate Firebase & GEMINI_API_KEY values
 npm run dev                  # Start at http://localhost:3000
-npm test                     # Run all 64 Vitest automated tests
+npm test                     # Run all 78 Vitest automated tests
 npm run typecheck            # Run strict TypeScript verification
 npm run lint                 # Run ESLint (0 errors, 0 warnings)
 npm run build                # Build standalone Google Cloud Run bundle
 ```
 
-See [`Design.md`](./Design.md) for the complete architecture, Firestore schema, [`firestore.rules`](./firestore.rules), and roadmap details.
+See [`Design.md`](./Design.md), [`docs/FINANCIAL_INTEGRATIONS.md`](./docs/FINANCIAL_INTEGRATIONS.md), and [`docs/IMPLEMENTATION_REPORT.md`](./docs/IMPLEMENTATION_REPORT.md) for the complete architecture, integration setup, Firestore schema, and Cloud Run deployment details.

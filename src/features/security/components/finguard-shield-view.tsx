@@ -183,6 +183,17 @@ export function FinGuardShieldView({
   const [rapidMinsStr, setRapidMinsStr] = useState(
     String(currentPrefs.rapidTransactionWindowMinutes)
   );
+  const [sleepGuardEnabled, setSleepGuardEnabled] = useState(
+    currentPrefs.sleepGuardEnabled ?? true
+  );
+  const [sleepGuardThresholdStr, setSleepGuardThresholdStr] = useState(
+    String(
+      paiseToRupees(
+        currentPrefs.sleepGuardAlertThresholdPaise ??
+          currentPrefs.nightTransactionThresholdPaise
+      )
+    )
+  );
   const [prefsSavedMsg, setPrefsSavedMsg] = useState<string | null>(null);
 
   const breakdown = useMemo(() => calculateSafeToSpend(ledger), [ledger]);
@@ -407,6 +418,12 @@ export function FinGuardShieldView({
         Number(rapidCountStr) || 5
       ),
       rapidTransactionWindowMinutes: Math.max(1, Number(rapidMinsStr) || 2),
+      sleepGuardEnabled,
+      sleepWindowStartHour: Math.min(23, Math.max(0, Number(nightStart) || 23)),
+      sleepWindowEndHour: Math.min(23, Math.max(0, Number(nightEnd) || 6)),
+      sleepGuardAlertThresholdPaise: rupeesToPaise(
+        Math.max(100, Number(sleepGuardThresholdStr) || 1500)
+      ),
       updatedAtIso: new Date().toISOString(),
     };
     await onSaveSecurityPreferences(updated);
@@ -1216,6 +1233,49 @@ export function FinGuardShieldView({
                           onChange={(e) => setRapidMinsStr(e.target.value)}
                         />
                       </div>
+                    </div>
+
+                    {/* Sleep Guard Active Monitoring Controls */}
+                    <div className="rounded-xl border border-slate-200 bg-[#F7F9FC] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="inline-flex items-center gap-2 font-semibold text-[#041335] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={sleepGuardEnabled}
+                            onChange={(e) =>
+                              setSleepGuardEnabled(e.target.checked)
+                            }
+                            data-testid="sleep-guard-toggle"
+                            className="h-4 w-4 rounded accent-[#041335]"
+                          />
+                          <span>Sleep Guard (Sleeping-Hours Alerting)</span>
+                        </label>
+                        <Badge variant="emerald" className="text-[10px]">
+                          Active Monitoring
+                        </Badge>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-slate-600">
+                          Sleep Guard Alert Threshold (₹)
+                        </label>
+                        <Input
+                          type="number"
+                          min={100}
+                          value={sleepGuardThresholdStr}
+                          onChange={(e) =>
+                            setSleepGuardThresholdStr(e.target.value)
+                          }
+                        />
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-slate-500">
+                        <strong>Scope disclosure:</strong> Sleep Guard provides
+                        instant risk scoring and alerts during your configured
+                        sleeping hours. Pre-settlement payment rejection,
+                        biometric bank step-up authentication, and account
+                        freeze switches require future regulated bank-partner
+                        APIs—FinGuard never claims to block external bank or UPI
+                        apps.
+                      </p>
                     </div>
 
                     {prefsSavedMsg && (

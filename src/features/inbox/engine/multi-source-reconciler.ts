@@ -1,3 +1,7 @@
+import type {
+  FinancialConnectionId,
+  NormalizedAaAccountPayload,
+} from "@/features/connections/types";
 import { mapDetailedCategoryToLedger } from "@/features/finance/constants";
 import { formatINR } from "@/features/finance/currency";
 import { calculateSafeToSpend } from "@/features/finance/engine/safe-to-spend";
@@ -32,10 +36,12 @@ function fnv1aHex(input: string): string {
 
 function getSourceReliability(sourceKind: InboxSourceKind): SourceReliabilityTier {
   switch (sourceKind) {
+    case "account_aggregator":
     case "bank_statement":
       return "high";
     case "bank_sms":
     case "transaction_email":
+    case "android_companion":
       return "medium";
     case "upi_notification":
     case "payment_screenshot":
@@ -49,6 +55,8 @@ function getSourceReliability(sourceKind: InboxSourceKind): SourceReliabilityTie
 function mapInboxSourceToTxnImportSource(
   sourceKind: InboxSourceKind
 ): TransactionImportSource {
+  if (sourceKind === "account_aggregator") return "account_aggregator";
+  if (sourceKind === "android_companion") return "android_companion";
   if (sourceKind === "bank_sms") return "bank_sms";
   if (sourceKind === "transaction_email") return "transaction_email";
   if (sourceKind === "upi_notification") return "upi_notification";
@@ -497,13 +505,21 @@ export function ingestFinancialMessageToLedger(params: {
     }
 
     // 4B. Cross-Source Proximity Match (different source channels within proximityWindowSeconds!)
+    // CRITICAL RULE: Never merge on amount + time alone! Merchant identity must be non-generic and match.
     const tDateIso = t.transactionDateIso ?? t.timestampIso.slice(0, 10);
     if (tDateIso === effectiveDateIso && t.amountPaise === amountPaise) {
       const tMerchNorm = t.normalizedMerchant || normalizeMerchantKey(t.merchant);
+      const isNonGenericMerchant =
+        merchNorm.length >= 3 &&
+        tMerchNorm.length >= 3 &&
+        merchNorm !== "unknown counterparty" &&
+        tMerchNorm !== "unknown counterparty";
+
       const merchantMatches =
-        tMerchNorm === merchNorm ||
-        (tMerchNorm.length >= 4 && merchNorm.includes(tMerchNorm)) ||
-        (merchNorm.length >= 4 && tMerchNorm.includes(merchNorm));
+        isNonGenericMerchant &&
+        (tMerchNorm === merchNorm ||
+          (tMerchNorm.length >= 4 && merchNorm.includes(tMerchNorm)) ||
+          (merchNorm.length >= 4 && tMerchNorm.includes(merchNorm)));
 
       if (!merchantMatches) continue;
 
@@ -883,6 +899,26 @@ export function ingestFinancialMessageToLedger(params: {
       : ob
   );
 
+  // Settle matching credit card statement/unbilled balance on credit_card_repayment so expenses are NEVER duplicated!
+  const nextCreditCards = isCcRepay
+    ? state.creditCards.map((cc, idx) => {
+        const targetCardId =
+          matchedObligation?.linkedCreditCardId ?? state.creditCards[0]?.id;
+        if (cc.id !== targetCardId && idx !== 0) return cc;
+        if (cc.id !== targetCardId) return cc;
+        const settledStmt = Math.min(cc.statementDuePaise, amountPaise);
+        const rem = amountPaise - settledStmt;
+        return {
+          ...cc,
+          statementDuePaise: cc.statementDuePaise - settledStmt,
+          unbilledSpendsPaise:
+            rem > 0
+              ? Math.max(0, cc.unbilledSpendsPaise - rem)
+              : cc.unbilledSpendsPaise,
+        };
+      })
+    : state.creditCards;
+
   const createdInboxItem: FinancialInboxItem = {
     id: inboxId,
     createdAtIso: nowIso,
@@ -940,6 +976,7 @@ export function ingestFinancialMessageToLedger(params: {
     nextState: {
       ...state,
       accounts: nextAccounts,
+      creditCards: nextCreditCards,
       obligations: nextObligations,
       transactions: [newTxn, ...state.transactions],
       transactionEvidence: [initialEvidence, ...existingEvidences],
@@ -1361,5 +1398,150 @@ export function splitSupportingEvidenceToNewTransaction(
     accounts: nextAccounts,
     transactions: nextTxns,
     transactionEvidence: nextEvidences,
+  };
+}
+
+/**
+ * Ingests normalized Account Aggregator (Setu AA) account & transaction payloads into
+ * the unified ledger, corroborating matching UTRs/merchants across SMS, Email, UPI & Receipts
+ * without duplicating expenses, and strictly checking whether the AA connection is active!
+ */
+export function ingestAccountAggregatorPayloadToLedger(params: {
+  state: FinancialLedgerState;
+  accounts: NormalizedAaAccountPayload[];
+  isAuthoritativeBankFeed?: boolean;
+}): {
+  nextState: FinancialLedgerState;
+  ingestedCount: number;
+  corroboratedCount: number;
+} {
+  const { state, accounts, isAuthoritativeBankFeed = false } = params;
+
+  const aaConn = (state.connections ?? []).find(
+    (c) => c.id === "conn-account-aggregator"
+  );
+  if (aaConn && aaConn.mode === "disconnected") {
+    throw new Error(
+      "Account Aggregator connection is disconnected — synchronization blocked."
+    );
+  }
+
+  let cursor = state;
+  let ingestedCount = 0;
+  let corroboratedCount = 0;
+
+  for (const accPayload of accounts) {
+    for (const txn of accPayload.transactions) {
+      const dirWord = txn.direction === "credit" ? "credited to" : "debited from";
+      const timeSegment =
+        txn.hasExplicitTime && txn.transactionTime
+          ? ` at ${txn.transactionTime}`
+          : "";
+      const refSegment = txn.utrOrRef ? ` (UPI Ref No ${txn.utrOrRef})` : "";
+      const syntheticLine = `${accPayload.institutionName}: INR ${(txn.amountPaise / 100).toFixed(2)} ${dirWord} a/c ${txn.maskedAccountNumber} on ${txn.transactionDateIso}${timeSegment} towards ${txn.narration}${refSegment}.`;
+
+      const outcome = ingestFinancialMessageToLedger({
+        state: cursor,
+        rawText: syntheticLine,
+        sourceHint: "account_aggregator",
+      });
+      cursor = outcome.nextState;
+
+      if (!outcome.wasIdempotentReplay) {
+        ingestedCount += 1;
+        if (outcome.inboxItem.resolutionStatus === "merged_into_ledger") {
+          corroboratedCount += 1;
+        }
+      }
+
+      if (isAuthoritativeBankFeed && outcome.inboxItem.linkedTransactionId) {
+        const linkedId = outcome.inboxItem.linkedTransactionId;
+        cursor = {
+          ...cursor,
+          transactions: cursor.transactions.map((t) =>
+            t.id === linkedId
+              ? { ...t, verificationStatus: "bank_confirmed" as const }
+              : t
+          ),
+        };
+      }
+    }
+  }
+
+  return {
+    nextState: cursor,
+    ingestedCount,
+    corroboratedCount,
+  };
+}
+
+/**
+ * Updates a connection's active/disconnected state (`Acceptance Test 7`).
+ */
+export function updateConnectionStatusInLedger(
+  state: FinancialLedgerState,
+  connectionId: FinancialConnectionId,
+  patch: Partial<{
+    mode: "live" | "sandbox" | "manual" | "disconnected" | "coming_soon";
+    lastSyncAtIso?: string;
+    importedTransactionCount?: number;
+    lastError?: string;
+    aaConsentId?: string;
+    aaConsentStatus?: "PENDING" | "ACTIVE" | "REVOKED" | "EXPIRED";
+    aaConsentExpiresAtIso?: string;
+    gmailConnectedEmail?: string;
+  }>
+): FinancialLedgerState {
+  const nowIso = new Date().toISOString();
+  const existing = state.connections ?? [];
+  const nextConnections = existing.map((c) =>
+    c.id === connectionId ? { ...c, ...patch, updatedAtIso: nowIso } : c
+  );
+  return {
+    ...state,
+    connections: nextConnections,
+  };
+}
+
+/**
+ * Deletes transactions, inbox items, and supporting evidence imported from a specific source
+ * when the user clicks "Delete Imported Data" in the Financial Connections Center.
+ */
+export function deleteImportedDataBySourceInLedger(
+  state: FinancialLedgerState,
+  sourceKind: InboxSourceKind
+): FinancialLedgerState {
+  const importSource = mapInboxSourceToTxnImportSource(sourceKind);
+  const removedTxns = state.transactions.filter(
+    (t) => t.importSource === importSource
+  );
+  const removedIds = new Set(removedTxns.map((t) => t.id));
+
+  // Reverse live balance deductions for standalone deleted transactions
+  const nextAccounts = state.accounts.map((acc) => {
+    let delta = 0;
+    for (const rt of removedTxns) {
+      if (rt.isHistoricalReconciled) continue;
+      if (rt.sourceAccountId === acc.id) {
+        if (rt.kind === "income" || rt.kind === "refund") {
+          delta -= rt.amountPaise;
+        } else {
+          delta += rt.amountPaise;
+        }
+      }
+    }
+    return delta !== 0 ? { ...acc, balancePaise: acc.balancePaise + delta } : acc;
+  });
+
+  return {
+    ...state,
+    accounts: nextAccounts,
+    transactions: state.transactions.filter((t) => !removedIds.has(t.id)),
+    inboxItems: (state.inboxItems ?? []).filter(
+      (i) => i.sourceKind !== sourceKind
+    ),
+    transactionEvidence: (state.transactionEvidence ?? []).filter(
+      (e) => e.sourceKind !== sourceKind && !removedIds.has(e.canonicalTransactionId)
+    ),
   };
 }

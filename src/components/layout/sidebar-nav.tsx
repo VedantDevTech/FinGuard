@@ -12,6 +12,7 @@ import {
   Inbox,
   Landmark,
   LayoutDashboard,
+  Link2,
   Lock,
   LogOut,
   PiggyBank,
@@ -29,6 +30,7 @@ export type ActiveNavSection =
   | "accounts"
   | "transactions"
   | "inbox"
+  | "connections"
   | "security"
   | "budget"
   | "bills"
@@ -93,6 +95,15 @@ const ACTIVE_ITEMS: ActiveNavItem[] = [
     badgeTone: "emerald",
     actionType: "route",
     href: "/inbox",
+  },
+  {
+    id: "connections",
+    label: "Connections",
+    icon: Link2,
+    badge: "Sync",
+    badgeTone: "emerald",
+    actionType: "route",
+    href: "/connections",
   },
   {
     id: "security",
@@ -190,6 +201,7 @@ export function SidebarNav({
         workspaceMode === "demo" &&
         (item.id === "transactions" ||
           item.id === "inbox" ||
+          item.id === "connections" ||
           item.id === "security")
           ? `/demo${item.href}`
           : item.href;
@@ -209,6 +221,7 @@ export function SidebarNav({
       activeSection === "settings" ||
       activeSection === "transactions" ||
       activeSection === "inbox" ||
+      activeSection === "connections" ||
       activeSection === "security"
     ) {
       const baseHref = workspaceMode === "personal" ? "/dashboard" : "/demo";

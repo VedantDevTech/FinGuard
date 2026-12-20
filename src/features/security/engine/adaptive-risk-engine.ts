@@ -11,6 +11,12 @@ export const DEFAULT_SECURITY_PREFERENCES: SecurityPreferences = {
   unknownBeneficiaryThresholdPaise: rupeesToPaise(5_000),
   rapidTransactionCountThreshold: 5,
   rapidTransactionWindowMinutes: 2,
+  sleepGuardEnabled: true,
+  sleepWindowStartHour: 23,
+  sleepWindowEndHour: 6,
+  sleepGuardAlertThresholdPaise: rupeesToPaise(1_500),
+  microTransactionThresholdPaise: rupeesToPaise(50),
+  creditCardSpikeThresholdPaise: rupeesToPaise(15_000),
   updatedAtIso: "2026-12-20T00:00:00.000Z",
 };
 
@@ -116,24 +122,35 @@ export function evaluateAdaptiveTransactionRisk(params: {
     candidate.detailedCategory === "bank_transfer" ||
     candidate.detailedCategory === "savings_transfer";
 
-  // 1. Night monitoring window check — STRICTLY ONLY when explicit clock timestamp is present!
+  // 1. Night monitoring & Sleep Guard window check — STRICTLY ONLY when explicit clock timestamp is present!
   if (candidate.hasExplicitTime && candidate.transactionTime) {
     const hour = Number(candidate.transactionTime.split(":")[0]);
+    const sleepEnabled = preferences.sleepGuardEnabled ?? true;
+    const effStart = sleepEnabled
+      ? (preferences.sleepWindowStartHour ?? preferences.nightWindowStartHour)
+      : preferences.nightWindowStartHour;
+    const effEnd = sleepEnabled
+      ? (preferences.sleepWindowEndHour ?? preferences.nightWindowEndHour)
+      : preferences.nightWindowEndHour;
+    const effThreshold = sleepEnabled
+      ? Math.min(
+          preferences.nightTransactionThresholdPaise,
+          preferences.sleepGuardAlertThresholdPaise ??
+            preferences.nightTransactionThresholdPaise
+        )
+      : preferences.nightTransactionThresholdPaise;
+
     if (
       !Number.isNaN(hour) &&
-      isHourInsideNightWindow(
-        hour,
-        preferences.nightWindowStartHour,
-        preferences.nightWindowEndHour
-      ) &&
-      candidate.amountPaise >= preferences.nightTransactionThresholdPaise
+      isHourInsideNightWindow(hour, effStart, effEnd) &&
+      candidate.amountPaise >= effThreshold
     ) {
       score += 38;
       riskFactors.push(
-        `Unusual night-window payment at ${candidate.transactionTime.slice(0, 5)} IST (≥ ${formatINR(preferences.nightTransactionThresholdPaise)} night threshold)`
+        `${sleepEnabled ? "Sleep Guard" : "Unusual"} night-window payment at ${candidate.transactionTime.slice(0, 5)} IST (≥ ${formatINR(effThreshold)} threshold)`
       );
       evidenceNotes.push(
-        `Configured night monitoring window: ${String(preferences.nightWindowStartHour).padStart(2, "0")}:00–${String(preferences.nightWindowEndHour).padStart(2, "0")}:00 IST`
+        `Active Sleep Guard / night monitoring window: ${String(effStart).padStart(2, "0")}:00–${String(effEnd).padStart(2, "0")}:00 IST (advisory monitoring only)`
       );
     }
   }
@@ -228,7 +245,7 @@ export function evaluateAdaptiveTransactionRisk(params: {
     }
   }
 
-  // 5. Unexpected international payment
+  // 5. Unexpected international payment & Unusual Credit Card Activity
   if (
     candidate.paymentMode === "INTERNATIONAL_CARD" ||
     (candidate.currency && candidate.currency.toUpperCase() !== "INR")
@@ -237,6 +254,36 @@ export function evaluateAdaptiveTransactionRisk(params: {
     riskFactors.push(
       `International / foreign-currency transaction (${candidate.currency ?? "INTL"})`
     );
+  } else if (
+    candidate.paymentMode === "CREDIT_CARD" &&
+    candidate.amountPaise >=
+      (preferences.creditCardSpikeThresholdPaise ?? rupeesToPaise(15_000))
+  ) {
+    score += 32;
+    riskFactors.push(
+      `Unusual credit card activity (${formatINR(candidate.amountPaise)}) above card spike threshold`
+    );
+  }
+
+  // 5B. Suspicious repeated micro-transactions (card-testing probes ≤ ₹50)
+  const microLimit = preferences.microTransactionThresholdPaise ?? rupeesToPaise(50);
+  if (
+    candidate.amountPaise > 0 &&
+    candidate.amountPaise <= microLimit &&
+    candidate.detailedCategory !== "tea_snacks"
+  ) {
+    const recentMicroPeers = priorDebits.filter(
+      (p) =>
+        p.amountPaise <= microLimit &&
+        (p.transactionDateIso ?? p.timestampIso.slice(0, 10)) ===
+          candidate.transactionDateIso
+    );
+    if (recentMicroPeers.length >= 2) {
+      score += 38;
+      riskFactors.push(
+        `Suspicious repeated micro-transactions (${recentMicroPeers.length + 1} charges ≤ ${formatINR(microLimit)})`
+      );
+    }
   }
 
   // 6. Deviation from personal historical median (> 5x personal median when >= 5 prior debits exist)
