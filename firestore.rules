@@ -138,6 +138,40 @@ service cloud.firestore {
       match /recurringCandidates/{candidateId} {
         allow read, write: if isOwner(userId);
       }
+
+      // Multi-Source Financial Inbox Items (sanitized summaries only — never raw SMS/email)
+      match /financialInbox/{itemId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.sourceKind, 40)
+          && isValidShortString(request.resource.data.classification, 50)
+          && isValidShortString(request.resource.data.verificationStatus, 40);
+        allow delete: if isOwner(userId);
+      }
+
+      // Corroborated Transaction Supporting Evidence
+      match /transactionEvidence/{evidenceId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && isValidShortString(request.resource.data.canonicalTransactionId, 80)
+          && request.resource.data.amountPaise is int;
+        allow delete: if isOwner(userId);
+      }
+
+      // FinGuard Shield Security Alerts
+      match /securityAlerts/{alertId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // User-Configurable Adaptive Security Thresholds
+      match /securityPreferences/{prefId} {
+        allow read: if isOwner(userId);
+        allow create, update: if isOwner(userId)
+          && request.resource.data.nightTransactionThresholdPaise is int
+          && request.resource.data.largeTransactionThresholdPaise is int
+          && request.resource.data.unknownBeneficiaryThresholdPaise is int;
+        allow delete: if isOwner(userId);
+      }
     }
 
     // Default deny-all rule for every other path

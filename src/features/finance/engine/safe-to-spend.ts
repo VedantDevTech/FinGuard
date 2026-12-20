@@ -237,6 +237,7 @@ export function calculateMonthlyCashflowTrend(
   state: FinancialLedgerState
 ): MonthlyCashflowPoint[] {
   const buckets = new Map<string, MonthlyCashflowPoint>();
+  const refundsByMonth = new Map<string, number>();
 
   for (const txn of state.transactions) {
     let point = buckets.get(txn.cycleMonth);
@@ -256,10 +257,9 @@ export function calculateMonthlyCashflowTrend(
     if (txn.kind === "income") {
       point.incomePaise += txn.amountPaise;
     } else if (txn.kind === "refund") {
-      // Refunds offset discretionary expenditure cleanly
-      point.discretionarySpendPaise = Math.max(
-        0,
-        point.discretionarySpendPaise - txn.amountPaise
+      refundsByMonth.set(
+        txn.cycleMonth,
+        (refundsByMonth.get(txn.cycleMonth) ?? 0) + txn.amountPaise
       );
     } else if (txn.kind === "internal_transfer") {
       point.internalTransfersPaise += txn.amountPaise;
@@ -284,6 +284,15 @@ export function calculateMonthlyCashflowTrend(
   );
 
   for (const p of ordered) {
+    const monthRefunds = refundsByMonth.get(p.cycleMonth) ?? 0;
+    if (monthRefunds > 0) {
+      const discOffset = Math.min(p.discretionarySpendPaise, monthRefunds);
+      p.discretionarySpendPaise -= discOffset;
+      const remainingRefund = monthRefunds - discOffset;
+      if (remainingRefund > 0) {
+        p.essentialSpendPaise = Math.max(0, p.essentialSpendPaise - remainingRefund);
+      }
+    }
     p.totalConsumptionPaise = p.essentialSpendPaise + p.discretionarySpendPaise;
   }
 

@@ -1,15 +1,19 @@
 # FinGuard AI
 
 > **Know what you can truly afford.**  
-> Proactive financial intelligence, multi-format statement & receipt ingestion, and deterministic **Safe-to-Spend** guardian for Indian users — built for **Google Gemini 4 Sprints** (Finance Track).
+> Proactive financial intelligence, multi-source financial inbox reconciliation, FinGuard Shield scam & QR protection, and deterministic **Safe-to-Spend** guardian for Indian users — built for **Google Gemini 4 Sprints** (Finance Track).
 
 ---
 
 ## Overview
 
-Visible bank balances can be misleading when rent, EMIs, utilities, credit card statement dues, and emergency savings share the same liquid accounts. **FinGuard AI** consolidates multi-bank balances, imports bank/card CSV, Excel (`.xlsx`), PDF statements, and UPI payment receipts through a 6-step reconciliation wizard, learns personalized merchant categories (e.g., mapping `RAMESH ENTERPRISES` to `Tea & Snacks`), prevents double counting of historical balances, self-transfers, and credit card repayments, flags unusual transactions with explainable risk factors, and pairs deterministic TypeScript accounting with **Firebase Google Authentication**, **Cloud Firestore**, and **Google Gemini** (`gemini-helium`).
+Visible bank balances can be misleading when rent, EMIs, utilities, credit card statement dues, and emergency savings share the same liquid accounts—and fragmented SMS, email, and UPI alerts make duplicate deductions and payment scams difficult to catch. **FinGuard AI**:
+- Consolidates multi-bank balances and computes deterministic integer-paise **Safe-to-Spend** and daily allowances.
+- Reconciles pasted Indian bank SMS, transaction emails, UPI alerts, receipts, QR codes, and CSV/XLSX/PDF statements in the **Multi-Source Financial Inbox (`/inbox`)** so a single payment arriving from 3 channels is counted **once**, while unverified salary/credit texts never inflate balances prematurely.
+- Protects users via **FinGuard Shield (`/security`)** with live server-side **Google Gemini (`gemini-helium`) scam & screenshot detection**, **Fake Money-Received verification**, **local browser UPI QR decoding (`jsQR`)**, configurable behavioral risk thresholds, and direct **`1930`** National Cybercrime Helpline emergency guidance.
+- Secures personal data with **Firebase Google Authentication** and owner-isolated **Cloud Firestore** (`finguard-c7d39`).
 
-> **Important Disclosure:** FinGuard AI never requests bank passwords, PDF passwords, UPI PINs, OTPs, CVVs, or full card/account numbers, and never accesses SMS or Gmail. Uploaded statements are processed ephemerally in memory and are not permanently stored.
+> **Important Disclosure:** FinGuard AI never requests bank passwords, PDF passwords, UPI PINs, OTPs, CVVs, or full card/account numbers, never claims an account is 100% safe, never claims to physically block external UPI/banking apps, and never claims unauthorized background SMS, Gmail, or live bank API access. Messages containing OTPs are automatically excluded from external AI processing, and raw SMS/email texts are never permanently stored.
 
 ---
 
@@ -21,10 +25,14 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 | `/login` | Firebase Google Authentication (`GoogleAuthProvider` + `signInWithPopup`) |
 | `/onboarding` | 7-step personalized financial setup with `Save & Continue Later` & auto-resume |
 | `/dashboard` | Protected personal financial overview backed by Cloud Firestore (`users/{uid}/...`) |
-| `/transactions` | Protected transaction management, 6-step statement/receipt import, merchant memory & analytics |
-| `/settings` | Protected profile, salary, bank accounts, cards, bills, savings goals, language & logout |
-| `/demo` | Separate synthetic Indian evaluation overview (unadvertised on public landing page) |
-| `/demo/transactions` | Separate synthetic evaluation transactions, 6-step import wizard & downloadable sample files |
+| `/inbox` | Protected Multi-Source Financial Inbox (SMS, email, UPI alert, QR & receipt reconciliation + salary confirmation) |
+| `/security` | Protected FinGuard Shield (Gemini scam scanner, fake-credit verifier, local UPI QR guard, risk preferences & `1930` help) |
+| `/transactions` | Protected transaction management, 6-step statement/receipt import, merchant memory & expense analytics |
+| `/settings` | Protected profile, salary, accounts, cards, bills, savings goals, **Financial Connections** & logout |
+| `/demo` | Isolated synthetic Indian evaluation overview (unadvertised on public landing page) |
+| `/demo/inbox` | Isolated evaluation Multi-Source Financial Inbox with **8 one-click fictional Jury Scenarios** |
+| `/demo/security` | Isolated evaluation FinGuard Shield scam scanner, fake-credit verifier & sample UPI QR guard |
+| `/demo/transactions` | Isolated evaluation transactions, 6-step import wizard & downloadable sample files |
 
 ---
 
@@ -33,43 +41,43 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 - **Framework:** Next.js 15 (App Router, `output: "standalone"` for Google Cloud Run)
 - **Language:** TypeScript (strict mode + integer paise arithmetic, `₹1 = 100 paise`)
 - **Authentication & Database:** Firebase Authentication (Google Sign-In) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
-- **Statement & Document Ingestion:** `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` multimodal vision (for scanned PDFs & PNG/JPG/WEBP receipts with explicit user consent)
+- **Multi-Source Ingestion & Security:** Deterministic Indian SMS/Email/UPI parser, `jsQR` (local UPI QR decoding), `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` structured scam/categorization/vision endpoints
 - **UI & Visualizations:** React 19, Tailwind CSS v4, Radix UI / shadcn primitives, Lucide Icons, Framer Motion, Recharts
-- **Validation & Testing:** Zod v4, Vitest (**42 automated tests across 6 suites**)
+- **Validation & Testing:** Zod v4, Vitest (**57 automated tests across 7 suites**, including all Phase 1, Phase 2, Phase 3 & Phase 3.5 acceptance suites)
 
 ---
 
-## Fictional Sample Statements for Jury Evaluation (`public/samples/`)
+## Fictional Sample Files & Jury Scenarios (`public/samples/` & `/demo/inbox`)
 
-Inside the **Import Statement** wizard (at `/transactions` or `/demo/transactions`), you can download or 1-click load six fictional synthetic files:
-1. `hdfc-bank-statement-sample.csv` — 100 realistic fictional Indian transactions (Salary, Rent, EMI, BESCOM, Swiggy, repeated ₹20 `RAMESH ENTERPRISES` payments, self-transfer, ATM cash, refund, and a `02:14` midnight high-value alert).
-2. `sbi-bank-statement-sample.csv` — Fictional SBI format (`DD MMM YYYY`).
-3. `icici-bank-statement-sample.csv` — Fictional ICICI format (`DD-MM-YYYY` + `CR`/`DR` column).
-4. `credit-card-statement-sample.csv` — Fictional Credit Card statement including USD international charge & refund.
-5. `synthetic-bank-statement-sample.pdf` — Fictional readable PDF bank statement.
-6. `sample-upi-receipt.png` — Fictional `₹480.00` UPI payment receipt image for Gemini Vision testing.
+- **8 One-Click Jury Scenarios (`/demo/inbox`)**: Salary cycle confirmation (`₹1,00,000`), 3-source `₹450` Swiggy corroboration, `02:34 AM` `₹35,000` new-beneficiary alert, fake SBI KYC phishing scan, fake `₹15,000` credit refund-pressure check, `₹20` daily tea Merchant Memory, `₹4,900 × 3` rapid split-payment velocity alert, and `₹28,500` QR Safe-to-Spend guard.
+- **7 Fictional Sample Files (`public/samples/`)**: `hdfc-bank-statement-sample.csv`, `sbi-bank-statement-sample.csv`, `icici-bank-statement-sample.csv`, `credit-card-statement-sample.csv`, `synthetic-bank-statement-sample.pdf`, `sample-upi-receipt.png`, and `sample-high-value-upi-qr.png`.
+
+---
+
+## Future Roadmap & External Approval Dependencies
+
+The following roadmap capabilities are **planned** (never claimed as currently live) and depend on external regulatory, platform, or banking approvals:
+1. **Production Account Aggregator (AA) Integration** — Requires RBI NBFC-AA FIU licensing/onboarding, ReBIT Sahamati certification, and user DEPA consent artifacts.
+2. **Automatic Android SMS Ingestion** — Requires a native Android app with Google Play `READ_SMS` policy approval and runtime device permissions (unavailable in web browsers).
+3. **Gmail Financial Message Synchronization** — Requires Google OAuth `gmail.readonly` restricted-scope verification, CASA Tier-2 security audit, and separate opt-in consent.
+4. **Bank-Integrated Adaptive Authentication** — Requires issuer bank / NPCI risk-signal webhook partnerships.
+5. **Bank-Enforced Sleep Guard** — Requires PSP/issuer nocturnal cooling-off enforcement hooks (currently advisory night-window alerting only).
+6. **Biometric Transaction Confirmation** — Requires WebAuthn/FIDO2 passkey binding with a licensed payment service provider.
+7. **Bank-Authorized Suspicious Payment Rejection** — Requires real-time issuer pre-settlement authorization APIs.
+8. **Emergency Bank-Level Payment Restrictions** — Requires official bank freeze APIs (currently provides incident export + **`1930`** / `https://cybercrime.gov.in/` guidance).
 
 ---
 
 ## Local Setup & Verification
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Copy placeholder template and populate .env.local
-cp .env.example .env.local
-
-# 3. Start local development server
-npm run dev
-
-# 4. Run all 42 Vitest financial, auth & Phase 3 acceptance tests
-npm test
-
-# 5. Run strict TypeScript, ESLint, and standalone production build
-npm run typecheck
-npm run lint
-npm run build
+cp .env.example .env.local   # Populate Firebase & GEMINI_API_KEY values
+npm run dev                  # Start at http://localhost:3000
+npm test                     # Run all 57 Vitest automated tests
+npm run typecheck            # Run strict TypeScript verification
+npm run lint                 # Run ESLint (0 errors, 0 warnings)
+npm run build                # Build standalone Google Cloud Run bundle
 ```
 
-See [`Design.md`](./Design.md) for the complete system architecture, Firestore schema, [`firestore.rules`](./firestore.rules), and Phase 4 roadmap.
+See [`Design.md`](./Design.md) for the complete architecture, Firestore schema, [`firestore.rules`](./firestore.rules), and roadmap details.

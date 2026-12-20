@@ -9,6 +9,7 @@ import {
   Check,
   CreditCard as CreditCardIcon,
   Globe,
+  Link2,
   Loader2,
   LogOut,
   PiggyBank,
@@ -17,6 +18,7 @@ import {
   User,
   Wallet,
 } from "lucide-react";
+import { FINANCIAL_DATA_SOURCES } from "@/features/inbox/adapters/source-adapters";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -1197,6 +1199,82 @@ export function SettingsView() {
                 </Button>
               </div>
             </form>
+          </CardContent>
+        </Card>
+
+        {/* 7. Financial Connections & Data Source Adapters */}
+        <Card id="connections">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Link2 className="h-4 w-4 text-[#007A38]" />
+              <span>Financial Connections &amp; Source Adapters</span>
+            </CardTitle>
+            <CardDescription>
+              Actual availability of financial data channels—Google Sign-In grants
+              identity authentication only and never accesses Gmail, SMS, or bank
+              logins
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#007A38]">
+                Active &amp; Available Now
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {FINANCIAL_DATA_SOURCES.filter(
+                  (s) => s.availability === "available_now"
+                ).map((src) => (
+                  <div
+                    key={src.id}
+                    className="rounded-xl border border-slate-200/90 bg-white p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#041335]">
+                        {src.title}
+                      </span>
+                      <Badge variant="emerald" className="text-[10px]">
+                        Available Now
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-slate-600">{src.description}</p>
+                    <p className="mt-1 text-[10px] text-slate-400">
+                      Privacy: {src.privacyScope}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="border-t border-slate-100 pt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Planned Consent-Based Integrations (Not Connected)
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {FINANCIAL_DATA_SOURCES.filter(
+                  (s) => s.availability === "planned_future"
+                ).map((src) => (
+                  <div
+                    key={src.id}
+                    className="rounded-xl border border-slate-200/80 bg-[#F7F9FC] p-3.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#041335]">
+                        {src.title}
+                      </span>
+                      <Badge variant="muted" className="text-[10px]">
+                        Planned
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-slate-600">{src.description}</p>
+                    {src.externalDependencyNote && (
+                      <p className="mt-1 text-[10px] text-slate-500">
+                        Dependency: {src.externalDependencyNote}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </CardContent>
         </Card>
       </div>

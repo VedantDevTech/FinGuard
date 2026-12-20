@@ -45,6 +45,19 @@ import type {
   BalanceReconciliationMode,
   StagedImportTransaction,
 } from "@/features/transactions/types";
+import {
+  confirmPendingInboxCredit,
+  ingestFinancialMessageToLedger,
+  splitSupportingEvidenceToNewTransaction,
+} from "@/features/inbox/engine/multi-source-reconciler";
+import type {
+  FinancialInboxItem,
+  InboxSourceKind,
+  SecurityAlertNotification,
+  SecurityPreferences,
+  TransactionSupportingEvidence,
+} from "@/features/inbox/types";
+import { DEFAULT_SECURITY_PREFERENCES } from "@/features/security/engine/adaptive-risk-engine";
 import { getFirebaseClientDb } from "@/lib/firebase/client";
 import { onboardingDraftSchema, type OnboardingDraft } from "./schemas";
 
@@ -680,6 +693,10 @@ export async function loadUserFinancialWorkspace(
     goalsSnap,
     rulesSnap,
     importsSnap,
+    inboxSnap,
+    evidenceSnap,
+    secAlertsSnap,
+    secPrefsSnap,
   ] = await Promise.all([
     getDoc(doc(db, "users", uid)),
     getDoc(doc(db, "users", uid, "preferences", "main")),
@@ -692,6 +709,10 @@ export async function loadUserFinancialWorkspace(
     getDocs(collection(db, "users", uid, "goals")),
     getDocs(collection(db, "users", uid, "merchantRules")),
     getDocs(collection(db, "users", uid, "imports")),
+    getDocs(collection(db, "users", uid, "financialInbox")),
+    getDocs(collection(db, "users", uid, "transactionEvidence")),
+    getDocs(collection(db, "users", uid, "securityAlerts")),
+    getDoc(doc(db, "users", uid, "securityPreferences", "main")),
   ]);
 
   const profile = profileSnap.exists()
@@ -737,6 +758,18 @@ export async function loadUserFinancialWorkspace(
   const imports = importsSnap.docs
     .map((d) => d.data() as ImportBatchSummary)
     .sort((a, b) => b.importedAtIso.localeCompare(a.importedAtIso));
+  const inboxItems = inboxSnap.docs
+    .map((d) => d.data() as FinancialInboxItem)
+    .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  const transactionEvidence = evidenceSnap.docs.map(
+    (d) => d.data() as TransactionSupportingEvidence
+  );
+  const securityAlerts = secAlertsSnap.docs
+    .map((d) => d.data() as SecurityAlertNotification)
+    .sort((a, b) => b.createdAtIso.localeCompare(a.createdAtIso));
+  const securityPreferences = secPrefsSnap.exists()
+    ? (secPrefsSnap.data() as SecurityPreferences)
+    : { ...DEFAULT_SECURITY_PREFERENCES };
 
   const hasAnyFinancialData =
     accounts.some((a) => a.accountType !== "cash_wallet") ||
@@ -760,6 +793,10 @@ export async function loadUserFinancialWorkspace(
       goals,
       merchantRules,
       imports,
+      inboxItems,
+      transactionEvidence,
+      securityAlerts,
+      securityPreferences,
     },
     hasAnyFinancialData,
   };
@@ -1398,4 +1435,278 @@ export async function deleteUserGoalFromFirestore(
   const uid = assertOwnerUid(authUid, authUid);
   const db = requireDb();
   await deleteDoc(doc(db, "users", uid, "goals", goalId));
+}
+
+// ==================== PHASE 3.5 INBOX & FINGUARD SHIELD OPERATIONS ====================
+
+export async function ingestUserFinancialMessageInFirestore(params: {
+  authUid: string;
+  currentLedger: FinancialLedgerState;
+  rawText: string;
+  sourceHint?: InboxSourceKind;
+  targetAccountId?: string;
+}): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(params.authUid, params.authUid);
+  const outcome = ingestFinancialMessageToLedger({
+    state: params.currentLedger,
+    rawText: params.rawText,
+    sourceHint: params.sourceHint,
+    targetAccountId: params.targetAccountId,
+  });
+
+  if (outcome.wasIdempotentReplay) {
+    return outcome.nextState;
+  }
+
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  batch.set(
+    doc(db, "users", uid, "financialInbox", outcome.inboxItem.id),
+    sanitizeForFirestore(outcome.inboxItem)
+  );
+
+  if (outcome.createdEvidence) {
+    batch.set(
+      doc(db, "users", uid, "transactionEvidence", outcome.createdEvidence.id),
+      sanitizeForFirestore(outcome.createdEvidence)
+    );
+  }
+
+  if (outcome.createdAlert) {
+    batch.set(
+      doc(db, "users", uid, "securityAlerts", outcome.createdAlert.id),
+      sanitizeForFirestore(outcome.createdAlert)
+    );
+  }
+
+  if (outcome.inboxItem.linkedTransactionId) {
+    const linkedTxn = outcome.nextState.transactions.find(
+      (t) => t.id === outcome.inboxItem.linkedTransactionId
+    );
+    if (linkedTxn) {
+      batch.set(
+        doc(db, "users", uid, "transactions", linkedTxn.id),
+        sanitizeForFirestore(linkedTxn)
+      );
+    }
+  }
+
+  if (outcome.inboxItem.candidateMatchTransactionId) {
+    const candTxn = outcome.nextState.transactions.find(
+      (t) => t.id === outcome.inboxItem.candidateMatchTransactionId
+    );
+    if (candTxn) {
+      batch.set(
+        doc(db, "users", uid, "transactions", candTxn.id),
+        sanitizeForFirestore(candTxn)
+      );
+    }
+  }
+
+  for (const acc of outcome.nextState.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+
+  for (const ob of outcome.nextState.obligations) {
+    batch.set(
+      doc(db, "users", uid, "recurringBills", ob.id),
+      sanitizeForFirestore({ ...ob, updatedAtIso: nowIso })
+    );
+  }
+
+  await batch.commit();
+  return outcome.nextState;
+}
+
+export async function confirmUserInboxCreditInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  inboxItemId: string,
+  alreadyIncludedInOnboardingBalance = false
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextLedger = confirmPendingInboxCredit(currentLedger, inboxItemId, {
+    alreadyIncludedInOnboardingBalance,
+  });
+  if (nextLedger === currentLedger) return currentLedger;
+
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  const updatedItem = (nextLedger.inboxItems ?? []).find(
+    (i) => i.id === inboxItemId
+  );
+  if (updatedItem) {
+    batch.set(
+      doc(db, "users", uid, "financialInbox", updatedItem.id),
+      sanitizeForFirestore(updatedItem)
+    );
+    if (updatedItem.linkedTransactionId) {
+      const createdTxn = nextLedger.transactions.find(
+        (t) => t.id === updatedItem.linkedTransactionId
+      );
+      if (createdTxn) {
+        batch.set(
+          doc(db, "users", uid, "transactions", createdTxn.id),
+          sanitizeForFirestore(createdTxn)
+        );
+        if (createdTxn.reconciledWithTransactionId) {
+          const origTxn = nextLedger.transactions.find(
+            (t) => t.id === createdTxn.reconciledWithTransactionId
+          );
+          if (origTxn) {
+            batch.set(
+              doc(db, "users", uid, "transactions", origTxn.id),
+              sanitizeForFirestore(origTxn)
+            );
+          }
+        }
+      }
+    }
+  }
+
+  batch.set(
+    doc(db, "users", uid, "budgets", "active"),
+    sanitizeForFirestore({ ...nextLedger.config, updatedAtIso: nowIso })
+  );
+
+  for (const acc of nextLedger.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+
+  for (const ob of nextLedger.obligations) {
+    batch.set(
+      doc(db, "users", uid, "recurringBills", ob.id),
+      sanitizeForFirestore({ ...ob, updatedAtIso: nowIso })
+    );
+  }
+
+  const newestAlert = nextLedger.securityAlerts?.[0];
+  if (
+    newestAlert &&
+    newestAlert.category === "salary_received" &&
+    !(currentLedger.securityAlerts ?? []).some((a) => a.id === newestAlert.id)
+  ) {
+    batch.set(
+      doc(db, "users", uid, "securityAlerts", newestAlert.id),
+      sanitizeForFirestore(newestAlert)
+    );
+  }
+
+  await batch.commit();
+  return nextLedger;
+}
+
+export async function dismissUserInboxItemInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  inboxItemId: string
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextInbox = (currentLedger.inboxItems ?? []).map((i) =>
+    i.id === inboxItemId ? { ...i, resolutionStatus: "dismissed" as const } : i
+  );
+  const updated = nextInbox.find((i) => i.id === inboxItemId);
+  if (updated) {
+    const db = requireDb();
+    await setDoc(
+      doc(db, "users", uid, "financialInbox", inboxItemId),
+      sanitizeForFirestore(updated),
+      { merge: true }
+    );
+  }
+  return { ...currentLedger, inboxItems: nextInbox };
+}
+
+export async function splitUserEvidenceInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  evidenceId: string
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextLedger = splitSupportingEvidenceToNewTransaction(
+    currentLedger,
+    evidenceId
+  );
+  if (nextLedger === currentLedger) return currentLedger;
+
+  const db = requireDb();
+  const nowIso = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  const updatedEv = (nextLedger.transactionEvidence ?? []).find(
+    (e) => e.id === evidenceId
+  );
+  if (updatedEv) {
+    batch.set(
+      doc(db, "users", uid, "transactionEvidence", updatedEv.id),
+      sanitizeForFirestore(updatedEv)
+    );
+  }
+
+  for (const txn of nextLedger.transactions.slice(0, 5)) {
+    batch.set(
+      doc(db, "users", uid, "transactions", txn.id),
+      sanitizeForFirestore(txn)
+    );
+  }
+
+  for (const acc of nextLedger.accounts) {
+    batch.set(
+      doc(db, "users", uid, "accounts", acc.id),
+      sanitizeForFirestore({ ...acc, updatedAtIso: nowIso })
+    );
+  }
+
+  await batch.commit();
+  return nextLedger;
+}
+
+export async function saveUserSecurityPreferencesInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  prefs: SecurityPreferences
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const db = requireDb();
+  const updated: SecurityPreferences = {
+    ...prefs,
+    updatedAtIso: new Date().toISOString(),
+  };
+  await setDoc(
+    doc(db, "users", uid, "securityPreferences", "main"),
+    sanitizeForFirestore(updated)
+  );
+  return { ...currentLedger, securityPreferences: updated };
+}
+
+export async function resolveUserSecurityAlertInFirestore(
+  authUid: string,
+  currentLedger: FinancialLedgerState,
+  alertId: string,
+  status: "recognized_safe" | "marked_suspicious" | "dismissed"
+): Promise<FinancialLedgerState> {
+  const uid = assertOwnerUid(authUid, authUid);
+  const nextAlerts = (currentLedger.securityAlerts ?? []).map((a) =>
+    a.id === alertId ? { ...a, status } : a
+  );
+  const target = nextAlerts.find((a) => a.id === alertId);
+  if (target) {
+    const db = requireDb();
+    await setDoc(
+      doc(db, "users", uid, "securityAlerts", alertId),
+      sanitizeForFirestore(target),
+      { merge: true }
+    );
+  }
+  return { ...currentLedger, securityAlerts: nextAlerts };
 }

@@ -7,41 +7,46 @@
 
 ## 1. Executive Summary & Core Innovation
 
-Indian salaried users, students, freelancers, and business owners routinely hold a primary salary account alongside secondary emergency/goal savings accounts, multiple UPI handles, debit cards, credit cards, and standing NACH/BBPS mandates. Visible bank balances create an **illusion of liquidity**—leading users to spend money that is silently spoken for by rent, EMIs, utility bills, previous-cycle credit card dues, or protected savings.
+Indian salaried users, students, freelancers, and business owners routinely hold a primary salary account alongside secondary emergency/goal savings accounts, multiple UPI handles, debit cards, credit cards, and standing NACH/BBPS mandates. Visible bank balances create an **illusion of liquidity**—leading users to spend money that is silently spoken for by rent, EMIs, utility bills, previous-cycle credit card dues, or protected savings, while fragmented SMS, email, and UPI alerts make duplicate counting and social-engineering scams hard to spot.
 
-**FinGuard AI** solves this through a **deterministic integer-paise Virtual Reservation & Safe-to-Spend Engine**, **multi-format statement & receipt ingestion**, **personalized merchant memory**, **Firebase Google Authentication**, **owner-isolated Cloud Firestore persistence**, and **grounded server-side Google Gemini intelligence**:
+**FinGuard AI** solves this through:
+1. **Deterministic Integer-Paise Virtual Reservation & Safe-to-Spend Engine**
+2. **Multi-Source Financial Inbox & Cross-Channel Corroboration (`/inbox`)** — unifying pasted bank SMS, transaction emails, UPI notifications, QR codes, receipts, and CSV/XLSX/PDF statements into **one canonical transaction** with supporting evidence (`₹450` Swiggy across PhonePe + HDFC SMS + Email deducts `₹450` once).
+3. **FinGuard Shield (`/security`)** — combining real server-side **Google Gemini (`gemini-helium`) scam & screenshot analysis**, **Fake Money-Received / Refund-Pressure Verification**, **local UPI QR code decoding (`jsQR`)**, **adaptive behavioral risk indicators**, and an **Emergency Cybercrime Assistance Centre (`1930`)**.
+4. **Firebase Google Authentication & Strict Owner-Only Cloud Firestore Persistence (`finguard-c7d39`)**.
 
 $$\text{Safe-to-Spend} = \text{Eligible Liquid Balances} - \text{Protected Savings} - \text{Remaining Unpaid Obligations} - \text{Remaining Monthly Savings Goal} - \text{Uncovered Credit Commitments}$$
 
-FinGuard AI **never claims to physically block bank accounts, connect to live banking/SMS/Gmail APIs, or move real money**; instead, it maintains a transparent virtual reservation ledger that prevents double counting across bank transfers, historical statement imports, bill payments, loan EMIs, ATM cash withdrawals, and credit card cycles.
+> **Strict Honesty & Boundary Disclosures:** FinGuard AI **never claims that an account is 100% safe, never claims to physically lock bank balances or block payments in external banking/UPI apps, never marks manually uploaded/pasted items as `bank_confirmed`, and never claims live banking, background Android SMS, or Gmail API connectivity**.
 
 ---
 
-## 2. Cross-Project Cloud, Ingestion & AI Architecture
+## 2. Cross-Project Cloud, Multi-Source Inbox & Shield Architecture
 
 - **Firebase Authentication & Cloud Firestore Project:** `finguard-c7d39` (`finguard-c7d39.firebaseapp.com`)
-- **Google Cloud Run & Gemini API Host Project:** `geminisprints26pnq-4906`
+- **Google Cloud Run & Gemini API Host Project:** `geminisprints26pnq-4906` (`asia-south1`, `gemini-helium`)
 
 ```mermaid
 flowchart LR
     subgraph Client["Next.js 15 App Router Client (React 19)"]
         Landing["Public SaaS Landing (/)"]
-        AuthUI["Google OAuth (/login)"]
-        Wizard["7-Step Onboarding (/onboarding)"]
+        AuthUI["Google OAuth (/login) & 7-Step Onboarding (/onboarding)"]
         PersonalDash["Personal Dashboard (/dashboard)"]
+        InboxUI["Multi-Source Financial Inbox (/inbox)"]
+        ShieldUI["FinGuard Shield & Local jsQR Guard (/security)"]
         TxnsUI["Transactions, 6-Step Import & Analytics (/transactions)"]
-        SettingsUI["Profile & Settings (/settings)"]
-        DemoUI["Isolated Evaluation Workspace (/demo & /demo/transactions)"]
-        Parser["Deterministic CSV Parser, Deduplicator & Risk Engine (Integer Paise)"]
+        SettingsUI["Profile, Preferences & Source Connections (/settings)"]
+        DemoUI["Isolated Jury Suite (/demo, /demo/inbox, /demo/security, /demo/transactions)"]
     end
 
     subgraph FirebaseProj["Firebase Project (finguard-c7d39)"]
-        FBAuth["Firebase Google Auth (browserLocalPersistence)"]
-        Firestore["Cloud Firestore (users/{uid}/...) + Owner-Only Rules"]
+        FBAuth["Firebase Google Auth"]
+        Firestore["Cloud Firestore (users/{uid}/...) + 17 Owner-Only Subcollections"]
     end
 
     subgraph CloudRunProj["Cloud Run & AI Project (geminisprints26pnq-4906)"]
         TokenGuard["Server Token Guard (Pinned aud/iss = finguard-c7d39)"]
+        ScanAPI["POST /api/security/scan-message (Rate-Limited + OTP-Excluded)"]
         ExtractAPI["POST /api/transactions/extract (ExcelJS + unpdf + Gemini Vision)"]
         CatAPI["POST /api/transactions/categorize (PII-Redacted Gemini JSON)"]
         InsightsAPI["POST /api/insights"]
@@ -49,94 +54,98 @@ flowchart LR
     end
 
     AuthUI --> FBAuth
-    Wizard --> Firestore
     PersonalDash --> Firestore
-    TxnsUI --> Parser
+    InboxUI --> Firestore
+    ShieldUI --> Firestore
     TxnsUI --> Firestore
+    SettingsUI --> Firestore
+    ShieldUI -->|"Sanitized Message/Image + Rate Limit"| ScanAPI
     TxnsUI -->|"Explicit Consent + Bearer Token"| ExtractAPI
     TxnsUI -->|"Redacted Merchants + Consent"| CatAPI
     PersonalDash -->|"Bearer Token + Aggregates"| InsightsAPI
+    ScanAPI --> TokenGuard
     ExtractAPI --> TokenGuard
     CatAPI --> TokenGuard
     InsightsAPI --> TokenGuard
+    ScanAPI --> Gemini
     ExtractAPI --> Gemini
     CatAPI --> Gemini
     InsightsAPI --> Gemini
 ```
 
-### Key Phase 3 Architectural & Security Decisions
+### Key Phase 3 & Phase 3.5 Architectural Decisions
 
-1. **Multi-Format Ingestion & Ephemeral Processing (`src/features/transactions/engine/statement-parser.ts`, `src/app/api/transactions/extract/route.ts`)**:
-   - **CSV & Excel (`.xlsx`)**: Parsed 100% deterministically (`PapaParse` & `ExcelJS`) across HDFC, SBI, ICICI, and credit card layouts—auto-detecting header rows past bank preamble metadata, Indian date formats (`DD/MM/YYYY`, `DD-MM-YYYY`, `DD MMM YYYY`, `YYYY-MM-DD`), Indian commas, separate withdrawal/deposit columns, and `CR`/`DR` indicators.
-   - **Readable vs. Scanned PDFs & Receipt Images (`PNG`/`JPG`/`WEBP`)**: Verifies file magic bytes, enforces size (`≤ 10 MB`) and page (`≤ 30 pages`) caps, handles `/Encrypt` password-protected PDFs gracefully without requesting passwords, extracts readable PDFs locally via `unpdf`, and uses `gemini-helium` multimodal vision **only when explicit user AI consent is granted**. Raw uploaded statements are processed strictly in ephemeral memory and never stored.
-   - **Zero Invented Metadata**: Date-only statement rows remain date-only (`hasExplicitTime: false`) and never trigger false late-night timestamp alerts.
+1. **Multi-Source Financial Inbox & 7-State Corroboration (`src/features/inbox/engine/message-parser.ts`, `multi-source-reconciler.ts`)**:
+   - Classifies Indian financial messages across HDFC, SBI, ICICI, Axis, Bank of Baroda, Kotak Mahindra, PNB, and generic formats into **22 classifications** and **10 credit/income subtypes** (`salary`, `freelance_income`, `business_income`, `personal_transfer`, `refund`, `loan_disbursement`, `interest`, `cashback`, `internal_account_transfer`, `unknown_credit`).
+   - Raw SMS/email bodies are **never permanently stored**—only sanitized metadata summaries and extracted financial fields are persisted. Unrelated personal messages and promotional loan/card spam are discarded (`discarded_non_financial`) without creating ledger entries.
+   - **Cross-Source Reconciliation**: Matches UPI reference/RRN/UTR or cross-channel proximity (`amountPaise`, `direction`, `account`, `normalizedMerchant`, and explicit IST timestamp proximity across distinct source channels) into a single canonical transaction with linked `TransactionSupportingEvidence` records, while keeping legitimate same-day repeat purchases (e.g., two `₹20` tea payments) separate. Users can inspect all supporting sources and split/unmerge evidence at any time.
+   - **7 Verification States**: `detected`, `pending_verification`, `corroborated`, `user_confirmed`, `bank_confirmed` (*strictly reserved for future authenticated bank APIs—never assigned to manual pastes or uploads*), `conflicting_evidence`, and `reversed`.
+   - **Unverified Credit & Salary Guard**: Incoming credit and salary messages default to `pending_verification` and **never inflate balances or Safe-to-Spend automatically**. Once confirmed by the user, salary credits update the primary balance, salary cycle, and daily allowance **exactly once** (idempotent). Confirmed refunds reconcile against matching original expenses (`verificationStatus: "reversed"`) and offset monthly consumption spend.
 
-2. **Idempotent Deduplication & Critical Historical Balance Rule (`src/features/transactions/engine/reconciliation-and-risk.ts`)**:
-   - Uses reference IDs, `(date, direction, amountPaise, runningBalancePaise, normalizedMerchant)` tuples, and stable FNV-1a hashes to skip confirmed duplicates across repeated or overlapping monthly statements while preserving legitimate same-day repeat purchases (e.g., two `₹20` tea payments).
-   - **Historical vs. Live Balance Reconciliation**: Importing past statements into an account whose current balance was already entered during onboarding defaults to `historical_already_reflected` (`₹0` net balance deduction—zero double-counting), while `adjust_current_balance` mode updates live balances and linked obligations accurately.
+2. **FinGuard Shield — Scam Scanner, Fake Credit Verifier, Local QR Guard & Adaptive Risk (`/security`, `/api/security/scan-message`)**:
+   - **Gemini Scam Scanner**: Combines deterministic Indian phishing rules with `gemini-helium` structured JSON output validated by Zod across **17 Indian scam archetypes** (fake KYC, tonight electricity disconnect, Digital Arrest CBI/Police coercion, UPI collect PIN traps, fake tax/customs notices, `.apk` malware, lottery/job/loan scams). Enforces sliding-window rate limiting (`15 req/min`), **strictly blocks OTP/PIN/CVV/password messages from external AI processing (`mode: "otp_excluded"`)**, never visits external links, and returns a transparent `HTTP 503 missing_credentials` notice if `GEMINI_API_KEY` is absent.
+   - **Fake Money-Received Verifier**: Cross-checks claimed incoming payment texts against verified ledger credits (`corroborated` / `user_confirmed` / `bank_confirmed`), flags urgent refund-pressure language, never alters balances, and displays `"Payment not verified. Check your official bank application before returning any money."` when unmatched.
+   - **Local UPI QR Guard (`jsQR`)**: Decodes uploaded QR images 100% locally in browser canvas memory, parses `upi://pay` (`pa`, `pn`, `am`, `cu`, `tn`), checks Safe-to-Spend affordability, unknown payee thresholds, and *"scan QR to receive money"* traps without ever opening `upi://` URLs or initiating payments.
+   - **Adaptive Behavioral Risk & Editable Thresholds**: Evaluates night-window (`23:00–06:00`, `₹2,000` — strictly skipped when `hasExplicitTime === false`), large payments (`₹20,000`), first-time beneficiaries (`₹5,000`), rapid bursts (`5 in 2 mins`), and `₹4,900` split-payment structuring patterns, presenting heuristic risk factors transparently alongside India's **`1930`** Cybercrime Helpline and `https://cybercrime.gov.in/`.
 
-3. **4-Tier Categorization & Personalized Merchant Memory (`src/features/transactions/engine/categorizer.ts`, `MerchantMemoryModal`)**:
-   - Supports 32 granular categories separated cleanly from `SpendingPurpose` (`essential`, `discretionary`, `savings`, `investment`, `debt_repayment`, `internal_transfer`, `business`, `unknown`).
-   - Priority order: (1) User-owned `merchantRules` in Firestore (`users/{uid}/merchantRules/{id}`), (2) Deterministic Indian merchant/narration dictionary, (3) Consent-gated PII-redacted Gemini JSON classification (`/api/transactions/categorize`), (4) Interactive `"Teach"` prompt (*"What was RAMESH ENTERPRISES for?"*) that never assumes generic merchant names are wasteful.
-
-4. **Expense Analytics, Recurring Detection & Explainable Risk (`analytics-and-behavior.ts`, `recurring-detector.ts`)**:
-   - Computes daily trends, weekday patterns, category/merchant/rail/bank rollups, small-expense monthly totals + `12×` annualized projections, payday concentration, MoM category spikes, subscription loads, and recurring payment candidates (`users/{uid}/recurringCandidates/{id}`, requiring explicit user confirmation before creating obligations).
-   - Explainable anomaly scoring (`low`, `review_recommended`, `high`) lists every contributing factor without declaring automatic fraud.
+3. **Multi-Format Statement Ingestion & Merchant Memory (`/transactions`)**:
+   - Deterministic CSV (`PapaParse`) and `.xlsx` (`ExcelJS`) parsing, local readable PDF extraction (`unpdf`), consent-gated `gemini-helium` receipt vision, 6-step reconciliation wizard (`historical_already_reflected` vs. `adjust_current_balance`), and owner-isolated Firestore `merchantRules`.
 
 ---
 
 ## 3. Feature-Based Directory Structure
 
 ```text
-firestore.rules                            # Owner-only rules for users/{uid} + 13 subcollections
+firestore.rules                            # Strict owner-only rules for users/{uid} + 17 subcollections
 public/
 ├── finguard-logo.png                      # Official F-Shield transparent square logo
-└── samples/                               # 6 clearly labeled fictional sample CSV/PDF/PNG files
+└── samples/                               # 7 clearly labeled fictional sample CSV/PDF/PNG/QR files
 src/
 ├── app/
 │   ├── api/
 │   │   ├── auth/session/route.ts          # Server Firebase ID token verification endpoint
 │   │   ├── insights/route.ts              # Server-only Gemini financial insight route
+│   │   ├── security/scan-message/route.ts # Rate-limited, OTP-safe Gemini scam & screenshot scanner
 │   │   └── transactions/
 │   │       ├── categorize/route.ts        # Consent-gated PII-redacted Gemini categorizer
 │   │       └── extract/route.ts           # Server XLSX, local PDF (unpdf) & Gemini Vision extractor
-│   ├── dashboard/page.tsx                 # Protected Firestore-backed Personal Overview
-│   ├── demo/
-│   │   ├── page.tsx                       # Isolated synthetic evaluation overview (/demo)
-│   │   └── transactions/page.tsx          # Isolated synthetic evaluation transactions & import (/demo/transactions)
+│   ├── dashboard/page.tsx                 # Protected Personal Financial Overview
+│   ├── inbox/page.tsx                     # Protected Multi-Source Financial Inbox (/inbox)
+│   ├── security/page.tsx                  # Protected FinGuard Shield Security Centre (/security)
+│   ├── transactions/page.tsx              # Protected Transactions, Import & Analytics (/transactions)
+│   ├── settings/page.tsx                  # Profile, Accounts, Cards, Bills, Goals & Source Connections
+│   ├── demo/                              # Isolated Evaluation Suite (/demo, /demo/inbox, /demo/security, /demo/transactions)
 │   ├── login/page.tsx                     # Firebase Google Authentication (/login)
 │   ├── onboarding/page.tsx                # 7-step personalized financial setup (/onboarding)
-│   ├── settings/page.tsx                  # Profile, accounts, cards, bills, goals & logout (/settings)
-│   ├── transactions/page.tsx              # Protected Personal Transactions & Import Workspace (/transactions)
 │   └── page.tsx                           # Production SaaS Landing Page (/)
 ├── features/
-│   ├── accounts/                          # Multi-bank, Cash Wallet, Credit Card & Loan cards
-│   ├── ai-insights/                       # Gemini Insight card & schemas
-│   ├── auth/                              # Firebase GoogleAuthProvider & session context
-│   ├── budget-salary/                     # Salary allocation bar, bills & budget editor
-│   ├── dashboard/                         # Personal & Demo dashboard views, KPIs, waterfall
-│   ├── finance/                           # Core integer-paise Safe-to-Spend engine & ledger mutations
-│   ├── landing/                           # 11-section production SaaS landing page
-│   ├── onboarding/                        # 7-step onboarding wizard
-│   ├── persistence/                       # Firestore CRUD/chunked-batch service & Zod schemas
-│   ├── settings/                          # Personal settings & CRUD manager
-│   └── transactions/
-│       ├── components/                    # Workspace view, 6-step Import Wizard, Merchant Memory, Analytics
-│       ├── engine/                        # CSV/PDF/XLSX parser, categorizer, deduplicator, recurring & behavior
-│       └── __tests__/                     # 13 Phase 3 acceptance & multi-format extraction tests
+│   ├── finance/                           # Integer-paise Safe-to-Spend engine & ledger mutations
+│   ├── inbox/                             # SMS/email/UPI parser, multi-source reconciler, source adapters, 8 Jury scenarios & 15 Phase 3.5 tests
+│   ├── security/                          # FinGuard Shield UI, scam/fake-credit/jsQR engines & adaptive risk engine
+│   ├── transactions/                      # 6-step statement/receipt wizard, merchant memory, recurring & behavioral analytics
+│   ├── persistence/                       # Firestore CRUD/batch service across 17 user-isolated collections
+│   └── settings/                          # Profile, financial preferences & Data Source Connection Centre
 └── lib/firebase/                          # HMR-safe Firebase client & cross-project Admin token verifier
 ```
 
 ---
 
-## 4. Phase Implementation Status & Next Roadmap
+## 4. Future Roadmap & External Integration Dependencies
 
-### Implemented Through Phase 3
-- **Phase 1 & 1.5**: Deterministic integer-paise Safe-to-Spend engine, 3-month synthetic Indian dataset in `/demo`, grounded `gemini-helium` server insight integration, official F-Shield branding, and 11-section production SaaS landing page (`/`).
-- **Phase 2**: Firebase Google Authentication, cross-project server token verification (`finguard-c7d39` ↔ `geminisprints26pnq-4906`), 7-step `/onboarding`, owner-isolated Firestore persistence (`firestore.rules`), `/dashboard`, and `/settings`.
-- **Phase 3**: Dedicated `/transactions` (and isolated `/demo/transactions`), 6-step multi-format Import Review Wizard (CSV, XLSX, PDF, PNG/JPG/WEBP receipts), 6 fictional downloadable sample files, idempotent duplicate & overlap handling, historical-vs-live balance reconciliation, 32-category + purpose pipeline, personalized Merchant Memory rules, recurring payment detection, daily/weekly/category/behavioral analytics, and explainable risk review.
+The capabilities below are **intentionally NOT claimed as active** in the current web platform because they require formal external regulatory licensing, banking partnerships, or native mobile OS approvals:
 
-### Planned for Phase 4
-- **Interactive Purchase Affordability Simulator (`/simulator`)**: Upfront vs. no-cost/standard EMI schedules, amortization, and multi-month Safe-to-Spend trajectory.
-- **Dedicated Multi-Turn Gemini Financial Advisor (`/advisor`)**: Function-calling agent over verified ledger tools (`simulatePurchase`, `simulateSalaryDelay`, `compareSpendingCycles`).
-- **Full Multilingual UI & Voice Assistance**: Complete Hindi (`हिन्दी`) and Marathi (`मराठी`) UI localization and Gemini speech/TTS support.
+| Planned Capability | Current Status | External Integration & Approval Dependencies |
+| :--- | :--- | :--- |
+| **1. Production Account Aggregator (AA) Integration** | Planned Adapter (`planned_future`) | Requires onboarding as an RBI-regulated Financial Information User (FIU) via a licensed NBFC-AA (e.g., Finvu, OneMoney, Setu), ReBIT Sahamati technical certification, and signed DEPA electronic consent artifacts. |
+| **2. Automatic Android SMS Ingestion** | Planned Adapter (`planned_future`) | Web browsers cannot read device SMS messages. Requires a dedicated native Android application passing Google Play's strict `READ_SMS` / `RECEIVE_SMS` sensitive-permission policy audit and explicit on-device runtime user consent. |
+| **3. Gmail Financial Message Synchronization** | Planned Adapter (`planned_future`) | Requires separate OAuth 2.0 `gmail.readonly` restricted-scope approval from Google Trust & Safety, an independent CASA Tier-2 security assessment, and granular opt-in decoupled from standard Google Sign-In. |
+| **4. Bank-Integrated Adaptive Authentication** | Roadmap | Requires direct issuer bank / NPCI risk-webhook partnerships so high-risk anomaly signals can trigger step-up challenge flows prior to settlement. |
+| **5. Automated Bank-Enforced Sleep Guard** | Roadmap *(Advisory night monitoring active)* | Currently FinGuard flags nocturnal (`23:00–06:00`) high-value transactions for review; enforcing pre-settlement nocturnal cooling-off locks requires licensed PSP / issuer bank API controls. |
+| **6. Biometric Transaction Confirmation** | Roadmap | Requires FIDO2 / WebAuthn device passkey binding integrated into a licensed UPI PSP or bank payment-initiation flow. |
+| **7. Bank-Authorized Suspicious Payment Rejection** | Roadmap | FinGuard is an analytical guardian and cannot intercept or block external UPI/bank apps; real-time payment rejection requires issuer-side authorization hooks. |
+| **8. Emergency Bank-Level Payment Restrictions** | Roadmap *(1930 & incident export active)* | Direct account/card freeze switches require official bank API partnerships; FinGuard currently generates downloadable incident summaries and directs users immediately to **`1930`** and `https://cybercrime.gov.in/`. |
+
+### Planned Application Modules for Phase 4
+- **Interactive Purchase Affordability Simulator (`/simulator`)**: Upfront vs. EMI schedules, interest cost, and multi-month Safe-to-Spend impact.
+- **Multi-Turn Gemini Financial Advisor (`/advisor`)**: Grounded conversational agent invoking deterministic financial tools.
+- **Multilingual UI & Voice Assistance**: Full Hindi (`हिन्दी`) and Marathi (`मराठी`) UI localization and Gemini speech/TTS workflows.

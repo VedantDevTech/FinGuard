@@ -1,4 +1,11 @@
 import type { Paise } from "./currency";
+import type {
+  FinancialInboxItem,
+  SecurityAlertNotification,
+  SecurityPreferences,
+  TransactionSupportingEvidence,
+  TransactionVerificationStatus,
+} from "@/features/inbox/types";
 
 export type AccountType =
   | "salary_savings"
@@ -219,6 +226,9 @@ export type TransactionImportSource =
   | "xlsx"
   | "pdf"
   | "image_receipt"
+  | "bank_sms"
+  | "transaction_email"
+  | "upi_notification"
   | "synthetic_demo";
 
 export type TransactionExecutionStatus =
@@ -320,6 +330,14 @@ export interface Transaction {
     | "uncategorized";
   /** True when imported as historical data already reflected in current balance */
   isHistoricalReconciled?: boolean;
+  /** Multi-source verification state (never `bank_confirmed` without authoritative API) */
+  verificationStatus?: TransactionVerificationStatus;
+  /** Count of corroborated evidence records supporting this canonical transaction */
+  supportingEvidenceCount?: number;
+  /** Links a refund or reversal back to its original expense transaction */
+  reconciledWithTransactionId?: string;
+  /** Refunded amount in paise applied against this original expense */
+  refundedAmountPaise?: Paise;
   riskScore?: number;
   riskTier?: RiskSeverityTier;
   riskFactors?: string[];
@@ -421,6 +439,10 @@ export interface FinancialLedgerState {
   merchantRules?: MerchantMemoryRule[];
   imports?: ImportBatchSummary[];
   recurringCandidates?: RecurringPaymentCandidate[];
+  inboxItems?: FinancialInboxItem[];
+  transactionEvidence?: TransactionSupportingEvidence[];
+  securityAlerts?: SecurityAlertNotification[];
+  securityPreferences?: SecurityPreferences;
 }
 
 export interface SafeToSpendBreakdown {

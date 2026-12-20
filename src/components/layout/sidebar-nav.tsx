@@ -9,6 +9,7 @@ import {
   Bot,
   Calculator,
   CalendarClock,
+  Inbox,
   Landmark,
   LayoutDashboard,
   Lock,
@@ -27,6 +28,8 @@ export type ActiveNavSection =
   | "overview"
   | "accounts"
   | "transactions"
+  | "inbox"
+  | "security"
   | "budget"
   | "bills"
   | "savings-goals"
@@ -83,6 +86,24 @@ const ACTIVE_ITEMS: ActiveNavItem[] = [
     href: "/transactions",
   },
   {
+    id: "inbox",
+    label: "Financial Inbox",
+    icon: Inbox,
+    badge: "New",
+    badgeTone: "emerald",
+    actionType: "route",
+    href: "/inbox",
+  },
+  {
+    id: "security",
+    label: "FinGuard Shield",
+    icon: ShieldAlert,
+    badge: "Shield",
+    badgeTone: "ai",
+    actionType: "route",
+    href: "/security",
+  },
+  {
     id: "budget",
     label: "Budget & Salary",
     icon: SlidersHorizontal,
@@ -120,17 +141,10 @@ const ACTIVE_ITEMS: ActiveNavItem[] = [
 
 const UPCOMING_ITEMS_PERSONAL: DisabledRoadmapItem[] = [
   {
-    id: "fraud-security",
-    label: "Fraud & Security",
-    icon: ShieldAlert,
-    phaseNote:
-      "Deep anomaly workbench scheduled for Phase 3 (alerts active on Overview)",
-  },
-  {
     id: "purchase-simulator",
     label: "Purchase Simulator",
     icon: Calculator,
-    phaseNote: "Dedicated upfront vs EMI simulator scheduled for Phase 3",
+    phaseNote: "Dedicated upfront vs EMI simulator scheduled for Phase 4",
   },
 ];
 
@@ -173,8 +187,11 @@ export function SidebarNav({
     if (item.actionType === "route" && item.href) {
       onSelectSection(item.id);
       const resolvedHref =
-        item.id === "transactions" && workspaceMode === "demo"
-          ? "/demo/transactions"
+        workspaceMode === "demo" &&
+        (item.id === "transactions" ||
+          item.id === "inbox" ||
+          item.id === "security")
+          ? `/demo${item.href}`
           : item.href;
       router.push(resolvedHref);
       onNavigateComplete?.();
@@ -187,8 +204,13 @@ export function SidebarNav({
       return;
     }
 
-    // If currently on a dedicated sub-route (/settings, /transactions, /demo/transactions), navigate back to the overview route
-    if (activeSection === "settings" || activeSection === "transactions") {
+    // If currently on a dedicated sub-route (/settings, /transactions, /inbox, /security), navigate back to the overview route
+    if (
+      activeSection === "settings" ||
+      activeSection === "transactions" ||
+      activeSection === "inbox" ||
+      activeSection === "security"
+    ) {
       const baseHref = workspaceMode === "personal" ? "/dashboard" : "/demo";
       const hash = item.id === "overview" ? "" : `#section-${item.id}`;
       router.push(`${baseHref}${hash}`);

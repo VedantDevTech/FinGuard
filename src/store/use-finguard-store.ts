@@ -23,6 +23,15 @@ import type {
   MerchantMemoryRule,
   RecurringPaymentCandidate,
 } from "@/features/finance/types";
+import {
+  confirmPendingInboxCredit,
+  ingestFinancialMessageToLedger,
+  splitSupportingEvidenceToNewTransaction,
+} from "@/features/inbox/engine/multi-source-reconciler";
+import type {
+  InboxSourceKind,
+  SecurityPreferences,
+} from "@/features/inbox/types";
 import { applyApprovedImportBatchToLedger } from "@/features/transactions/engine/reconciliation-and-risk";
 import type {
   BalanceReconciliationMode,
@@ -43,6 +52,22 @@ interface FinGuardStoreState {
     fileName: string;
     sourceFormat: "csv" | "xlsx" | "pdf" | "image_receipt";
   }) => void;
+  ingestMessage: (params: {
+    rawText: string;
+    sourceHint?: InboxSourceKind;
+    targetAccountId?: string;
+  }) => void;
+  confirmInboxCredit: (
+    inboxItemId: string,
+    alreadyIncludedInOnboardingBalance?: boolean
+  ) => void;
+  dismissInboxItem: (inboxItemId: string) => void;
+  splitEvidence: (evidenceId: string) => void;
+  saveSecurityPreferences: (prefs: SecurityPreferences) => void;
+  resolveSecurityAlert: (
+    alertId: string,
+    status: "recognized_safe" | "marked_suspicious" | "dismissed"
+  ) => void;
   saveMerchantRule: (
     rule: MerchantMemoryRule,
     applyToExisting?: boolean
@@ -93,6 +118,63 @@ export const useFinGuardStore = create<FinGuardStoreState>()(
           });
           return { ledger: nextState };
         }),
+
+      ingestMessage: (params) =>
+        set((state) => {
+          const { nextState } = ingestFinancialMessageToLedger({
+            state: state.ledger,
+            ...params,
+          });
+          return { ledger: nextState };
+        }),
+
+      confirmInboxCredit: (inboxItemId, alreadyIncludedInOnboardingBalance) =>
+        set((state) => ({
+          ledger: confirmPendingInboxCredit(state.ledger, inboxItemId, {
+            alreadyIncludedInOnboardingBalance,
+          }),
+        })),
+
+      dismissInboxItem: (inboxItemId) =>
+        set((state) => ({
+          ledger: {
+            ...state.ledger,
+            inboxItems: (state.ledger.inboxItems ?? []).map((i) =>
+              i.id === inboxItemId
+                ? { ...i, resolutionStatus: "dismissed" as const }
+                : i
+            ),
+          },
+        })),
+
+      splitEvidence: (evidenceId) =>
+        set((state) => ({
+          ledger: splitSupportingEvidenceToNewTransaction(
+            state.ledger,
+            evidenceId
+          ),
+        })),
+
+      saveSecurityPreferences: (prefs) =>
+        set((state) => ({
+          ledger: {
+            ...state.ledger,
+            securityPreferences: {
+              ...prefs,
+              updatedAtIso: new Date().toISOString(),
+            },
+          },
+        })),
+
+      resolveSecurityAlert: (alertId, status) =>
+        set((state) => ({
+          ledger: {
+            ...state.ledger,
+            securityAlerts: (state.ledger.securityAlerts ?? []).map((a) =>
+              a.id === alertId ? { ...a, status } : a
+            ),
+          },
+        })),
 
       saveMerchantRule: (rule, applyToExisting = true) =>
         set((state) => ({
