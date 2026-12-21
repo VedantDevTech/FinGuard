@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 260" fill="none" role="img" aria-label="FinGuard demo budget">
+  <rect width="1200" height="260" rx="16" fill="#081633"/>
+  <text x="40" y="38" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">SAFE-TO-SPEND  /  EXAMPLE FROM THE DEMO</text>
+
+  
+  <g transform="translate(40, 56)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#2563EB" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="30" font-weight="800">₹1,50,000</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Total balance</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Three bank accounts</text>
+  </g>
+  <g transform="translate(325, 56)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#06B6D4" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#22D3EE" font-family="system-ui, sans-serif" font-size="30" font-weight="800">−₹50,000</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Existing savings</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Already set aside</text>
+  </g>
+  <g transform="translate(610, 56)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#0D9488" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#2DD4BF" font-family="system-ui, sans-serif" font-size="30" font-weight="800">−₹70,000</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Unpaid essentials</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Rent, EMIs and bills</text>
+  </g>
+  <g transform="translate(895, 56)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#3B82F6" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#93C5FD" font-family="system-ui, sans-serif" font-size="30" font-weight="800">−₹10,000</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">New savings goal</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Reserved for this cycle</text>
+  </g>
+
+  
+  <g transform="translate(40, 154)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#2563EB" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="30" font-weight="800">₹20,000</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Safe-to-Spend</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">After all three deductions</text>
+  </g>
+  <g transform="translate(325, 154)">
+    <rect width="265" height="82" rx="12" fill="#0F2347" stroke="#06B6D4" stroke-opacity="0.5"/>
+    <text x="20" y="38" fill="#22D3EE" font-family="system-ui, sans-serif" font-size="30" font-weight="800">13 days</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Until payday</text>
+    <text x="20" y="74" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Time left in this cycle</text>
+  </g>
+  <g transform="translate(610, 154)">
+    <rect width="265" height="82" rx="12" fill="#0D3440" stroke="#14B8A6" stroke-opacity="0.7"/>
+    <text x="20" y="38" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="30" font-weight="800">₹1,538</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Daily allowance</text>
+    <text x="20" y="74" fill="#99F6E4" font-family="system-ui, sans-serif" font-size="10">Rounded down to whole rupees</text>
+  </g>
+  <g transform="translate(895, 154)">
+    <rect width="265" height="82" rx="12" fill="#0D3440" stroke="#14B8A6" stroke-opacity="0.7"/>
+    <text x="20" y="38" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="30" font-weight="800">₹8,500</text>
+    <text x="20" y="60" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13" font-weight="600">Over budget</text>
+    <text x="20" y="74" fill="#99F6E4" font-family="system-ui, sans-serif" font-size="10">For a ₹28,500 purchase</text>
+  </g>
+</svg>

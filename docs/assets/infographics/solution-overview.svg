@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" fill="none" role="img" aria-label="How FinGuard reconciles one purchase">
+  <rect width="1200" height="440" rx="16" fill="#081633"/>
+  <text x="40" y="38" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">FINANCIAL INBOX  /  ONE FOOD ORDER, THREE ALERTS</text>
+
+  
+  <g transform="translate(40, 58)">
+    <rect width="340" height="348" rx="14" fill="#171E30" stroke="#475569" stroke-opacity="0.7"/>
+    <text x="24" y="34" fill="#FCA5A5" font-family="system-ui, sans-serif" font-size="14" font-weight="800">IF EVERY ALERT COUNTS</text>
+    <text x="24" y="54" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="11">A single Swiggy order costs ₹450</text>
+
+    <rect x="24" y="76" width="292" height="42" rx="8" fill="#1E293B"/>
+    <text x="40" y="102" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13">Bank SMS shows ₹450</text>
+
+    <rect x="24" y="130" width="292" height="42" rx="8" fill="#1E293B"/>
+    <text x="40" y="156" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13">PhonePe shows ₹450</text>
+
+    <rect x="24" y="184" width="292" height="42" rx="8" fill="#1E293B"/>
+    <text x="40" y="210" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13">Email receipt shows ₹450</text>
+
+    <rect x="24" y="238" width="292" height="42" rx="8" fill="#1E293B"/>
+    <text x="40" y="264" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13">Adding all three gives ₹1,350</text>
+
+    <rect x="24" y="292" width="292" height="42" rx="8" fill="#1E293B"/>
+    <text x="40" y="318" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="13">Spending looks ₹900 too high</text>
+  </g>
+
+  
+  <g transform="translate(410, 58)">
+    <rect width="750" height="348" rx="14" fill="#0B2347" stroke="#0D9488" stroke-opacity="0.75" stroke-width="1.5"/>
+    <text x="24" y="34" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="14" font-weight="800">HOW FINGUARD CHECKS THE PAYMENT</text>
+    <text x="24" y="54" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="11">The Inbox keeps the evidence together and records one expense.</text>
+
+    
+    <g transform="translate(24, 76)">
+      <rect width="336" height="58" rx="10" fill="#112D58" stroke="#3B82F6"/>
+      <text x="16" y="24" fill="#93C5FD" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 1</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Read the three alerts</text>
+    </g>
+
+    <g transform="translate(390, 76)">
+      <rect width="336" height="58" rx="10" fill="#112D58" stroke="#06B6D4"/>
+      <text x="16" y="24" fill="#67E8F9" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 2</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Extract amounts and references</text>
+    </g>
+
+    <g transform="translate(24, 152)">
+      <rect width="336" height="58" rx="10" fill="#112D58" stroke="#06B6D4"/>
+      <text x="16" y="24" fill="#67E8F9" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 3</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Compare merchant and timing</text>
+    </g>
+
+    <g transform="translate(390, 152)">
+      <rect width="336" height="58" rx="10" fill="#0F3448" stroke="#14B8A6"/>
+      <text x="16" y="24" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 4</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Group matching evidence</text>
+    </g>
+
+    <g transform="translate(24, 228)">
+      <rect width="336" height="58" rx="10" fill="#0D3B3E" stroke="#14B8A6"/>
+      <text x="16" y="24" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 5</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Record one ₹450 debit</text>
+    </g>
+
+    <g transform="translate(390, 228)">
+      <rect width="336" height="58" rx="10" fill="#0D3B3E" stroke="#10B981"/>
+      <text x="16" y="24" fill="#6EE7B7" font-family="system-ui, sans-serif" font-size="11" font-weight="700">STEP 6</text>
+      <text x="16" y="43" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Update the spending balance</text>
+    </g>
+
+    
+    <line x1="360" y1="105" x2="390" y2="105" stroke="#38BDF8" stroke-width="2"/>
+    <line x1="360" y1="181" x2="390" y2="181" stroke="#14B8A6" stroke-width="2"/>
+    <line x1="360" y1="257" x2="390" y2="257" stroke="#10B981" stroke-width="2"/>
+
+    <text x="24" y="320" fill="#99F6E4" font-family="system-ui, sans-serif" font-size="12" font-weight="600">A second genuine purchase stays separate, even if the merchant and price are the same.</text>
+  </g>
+</svg>

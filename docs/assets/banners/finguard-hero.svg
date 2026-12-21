@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" fill="none" role="img" aria-label="FinGuard AI. Know what you can truly afford. Three alerts for one payment.">
+  <defs>
+    <linearGradient id="hero-bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#081633"/>
+      <stop offset="55%" stop-color="#0B2249"/>
+      <stop offset="100%" stop-color="#0A3B49"/>
+    </linearGradient>
+    <linearGradient id="brand-accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="50%" stop-color="#06B6D4"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="x-grad-a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+    <linearGradient id="x-grad-b" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#14B8A6"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="420" rx="20" fill="url(#hero-bg)"/>
+
+  <!-- Subtle background grid lines -->
+  <g stroke="#1E3A5F" stroke-width="1" opacity="0.45">
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="180" x2="1200" y2="180"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="360" x2="1200" y2="360"/>
+    <line x1="200" y1="0" x2="200" y2="420"/>
+    <line x1="400" y1="0" x2="400" y2="420"/>
+    <line x1="600" y1="0" x2="600" y2="420"/>
+    <line x1="800" y1="0" x2="800" y2="420"/>
+    <line x1="1000" y1="0" x2="1000" y2="420"/>
+  </g>
+
+  <!-- Left Brand Logo & Copy -->
+  <g transform="translate(64, 58)">
+    <rect x="0" y="0" width="76" height="76" rx="20" fill="#0F264A" stroke="#2563EB" stroke-opacity="0.55" stroke-width="2"/>
+    <path d="M38 7 Q49 16 64 18 V37 Q62 56 38 69 Q14 56 12 37 V18 Q27 16 38 7" fill="#10b998"/>
+    <path d="M27 53V24H52L47 31H34V37H48L43 44H34V58Z" fill="#fff"/>
+    <rect x="96" y="16" width="244" height="30" rx="15" fill="#0E2D4F" stroke="#06B6D4" stroke-opacity="0.45"/>
+    <circle cx="114" cy="31" r="5" fill="#14B8A6"/>
+    <text x="128" y="36" fill="#A5F3FC" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Powered by Google Gemini</text>
+  </g>
+
+  <text x="64" y="205" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="66" font-weight="800" letter-spacing="-1">FinGuard<tspan fill="#14B8A6"> AI</tspan></text>
+  <text x="64" y="252" fill="#E2E8F0" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="26" font-weight="700">Know what you can truly afford.</text>
+  <text x="64" y="286" fill="#94A3B8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="500">See what’s left after bills and savings.</text>
+  <text x="64" y="322" fill="#38BDF8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600">Spending guidance and scam checks for UPI payments</text>
+
+  <!-- Bottom Accent Bar -->
+  <rect x="64" y="352" width="520" height="4" rx="2" fill="url(#brand-accent)"/>
+
+  <!-- Right Transaction reconciliation Illustration -->
+  <g transform="translate(690, 48)">
+    <rect width="450" height="324" rx="16" fill="#0B1D3B" stroke="#1E40AF" stroke-opacity="0.5" stroke-width="1.5"/>
+    <text x="22" y="32" fill="#94A3B8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="12" font-weight="700" letter-spacing="1">ONE PURCHASE ACROSS THREE CHANNELS</text>
+
+    <!-- Payment sources -->
+    <g>
+      <rect x="20" y="54" width="136" height="44" rx="10" fill="#112A52" stroke="#2563EB" stroke-opacity="0.7"/>
+      <text x="34" y="73" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="11" font-weight="700">BANK SMS</text>
+      <text x="34" y="89" fill="#E2E8F0" font-family="system-ui, sans-serif" font-size="11">HDFC  ₹450</text>
+
+      <rect x="20" y="114" width="136" height="44" rx="10" fill="#112A52" stroke="#06B6D4" stroke-opacity="0.7"/>
+      <text x="34" y="133" fill="#22D3EE" font-family="system-ui, sans-serif" font-size="11" font-weight="700">UPI ALERT</text>
+      <text x="34" y="149" fill="#E2E8F0" font-family="system-ui, 'Noto Sans Devanagari', sans-serif" font-size="11">PhonePe  ₹450</text>
+
+      <rect x="20" y="174" width="136" height="44" rx="10" fill="#112A52" stroke="#0D9488" stroke-opacity="0.7"/>
+      <text x="34" y="193" fill="#2DD4BF" font-family="system-ui, sans-serif" font-size="11" font-weight="700">EMAIL</text>
+      <text x="34" y="209" fill="#E2E8F0" font-family="system-ui, 'Noto Sans Devanagari', sans-serif" font-size="11">Swiggy  ₹450</text>
+
+      <rect x="20" y="234" width="136" height="44" rx="10" fill="#112A52" stroke="#14B8A6" stroke-opacity="0.7"/>
+      <text x="34" y="253" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="11" font-weight="700">PURCHASE DETAILS</text>
+      <text x="34" y="269" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="11">Time and reference</text>
+    </g>
+
+    <!-- Connecting Lines to Center Hub -->
+    <g stroke-width="2" stroke-linecap="round">
+      <path d="M156 76 C205 76, 205 162, 245 162" stroke="#3B82F6"/>
+      <path d="M156 136 C200 136, 205 162, 245 162" stroke="#06B6D4"/>
+      <path d="M156 196 C200 196, 205 162, 245 162" stroke="#0D9488"/>
+      <path d="M156 256 C205 256, 205 162, 245 162" stroke="#14B8A6" stroke-dasharray="4 4"/>
+    </g>
+
+    <!-- Central Param 2 Hub -->
+    <circle cx="275" cy="162" r="34" fill="#0F2E4D" stroke="#06B6D4" stroke-width="2.5"/>
+    <text x="275" y="158" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">INBOX</text>
+    <text x="275" y="173" text-anchor="middle" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="10" font-weight="600">Match</text>
+
+    <!-- Output Arrows -->
+    <line x1="309" y1="162" x2="334" y2="115" stroke="#3B82F6" stroke-width="2"/>
+    <line x1="309" y1="162" x2="334" y2="210" stroke="#14B8A6" stroke-width="2"/>
+
+    <!-- Output Cards -->
+    <rect x="334" y="78" width="98" height="72" rx="10" fill="#13315C" stroke="#3B82F6"/>
+    <text x="383" y="102" text-anchor="middle" fill="#93C5FD" font-family="system-ui, sans-serif" font-size="10" font-weight="700">1 EXPENSE</text>
+    <text x="383" y="120" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="700">₹450</text>
+    <text x="383" y="136" text-anchor="middle" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Recorded once</text>
+
+    <rect x="334" y="174" width="98" height="72" rx="10" fill="#0E383C" stroke="#14B8A6"/>
+    <text x="383" y="198" text-anchor="middle" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="10" font-weight="700">AVOIDED</text>
+    <text x="383" y="216" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="11" font-weight="700">₹900</text>
+    <text x="383" y="232" text-anchor="middle" fill="#94A3B8" font-family="system-ui, sans-serif" font-size="10">Overcount</text>
+  </g>
+</svg>
