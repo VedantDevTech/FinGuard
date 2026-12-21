@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const status = getGmailConnectionStatusForUser(verifiedUser.uid);
+  const status = await getGmailConnectionStatusForUser(verifiedUser.uid);
   return NextResponse.json({
     configured: readiness.configured,
     missingEnvVars: readiness.missingEnvVars,

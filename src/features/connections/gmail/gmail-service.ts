@@ -1,5 +1,6 @@
 import "server-only";
 import { containsSensitiveOtpOrCredentials } from "@/features/inbox/engine/message-parser";
+import { getServerOnlyFirestoreDb } from "@/lib/firebase/admin";
 import { withRequestTimeout } from "@/lib/security/api-protection";
 import {
   createSignedOAuthState,
@@ -11,23 +12,120 @@ import {
 export const GMAIL_READONLY_SCOPE =
   "https://www.googleapis.com/auth/gmail.readonly";
 
+const SERVER_OAUTH_VAULT_COLLECTION = "serverOAuthVault";
+
+export type GmailTokenStorageMode =
+  | "firestore_encrypted"
+  | "memory_encrypted_fallback";
+
 interface StoredGmailVaultEntry {
   encryptedEnvelope?: EncryptedTokenEnvelope;
   connectedEmail?: string;
   lastHistoryId?: string;
   lastSyncAtIso?: string;
   disconnected: boolean;
+  updatedAtIso?: string;
 }
 
 const globalForGmailVault = globalThis as typeof globalThis & {
   __finguardGmailVault?: Map<string, StoredGmailVaultEntry>;
+  __finguardGmailFirestoreAvailable?: boolean | null;
 };
 
-function getGmailVault(): Map<string, StoredGmailVaultEntry> {
+function getGmailMemoryVault(): Map<string, StoredGmailVaultEntry> {
   if (!globalForGmailVault.__finguardGmailVault) {
     globalForGmailVault.__finguardGmailVault = new Map();
   }
   return globalForGmailVault.__finguardGmailVault;
+}
+
+/**
+ * Reads the AES-256-GCM encrypted Gmail token envelope from the server-only
+ * `serverOAuthVault/gmail_{uid}` Firestore collection (client access strictly denied
+ * in `firestore.rules`) when authorized Admin Firestore access is available,
+ * falling back to the encrypted in-memory vault if cross-project IAM is pending.
+ */
+async function readGmailVaultEntry(uid: string): Promise<{
+  entry: StoredGmailVaultEntry | undefined;
+  storageMode: GmailTokenStorageMode;
+}> {
+  const memVault = getGmailMemoryVault();
+  const db = getServerOnlyFirestoreDb();
+
+  if (db && globalForGmailVault.__finguardGmailFirestoreAvailable !== false) {
+    try {
+      const snap = await withRequestTimeout(
+        db.collection(SERVER_OAUTH_VAULT_COLLECTION).doc(`gmail_${uid}`).get(),
+        4_000
+      );
+      globalForGmailVault.__finguardGmailFirestoreAvailable = true;
+      if (snap.exists) {
+        const data = snap.data() as StoredGmailVaultEntry;
+        memVault.set(uid, data);
+        return { entry: data, storageMode: "firestore_encrypted" };
+      }
+      return {
+        entry: memVault.get(uid),
+        storageMode: "firestore_encrypted",
+      };
+    } catch {
+      globalForGmailVault.__finguardGmailFirestoreAvailable = false;
+    }
+  }
+
+  return {
+    entry: memVault.get(uid),
+    storageMode: "memory_encrypted_fallback",
+  };
+}
+
+async function writeGmailVaultEntry(
+  uid: string,
+  entry: StoredGmailVaultEntry
+): Promise<GmailTokenStorageMode> {
+  const stamped: StoredGmailVaultEntry = {
+    ...entry,
+    updatedAtIso: new Date().toISOString(),
+  };
+  getGmailMemoryVault().set(uid, stamped);
+
+  const db = getServerOnlyFirestoreDb();
+  if (db && globalForGmailVault.__finguardGmailFirestoreAvailable !== false) {
+    try {
+      const sanitizedRecord: Record<string, unknown> = {
+        provider: "gmail",
+        uid,
+        disconnected: stamped.disconnected,
+        updatedAtIso: stamped.updatedAtIso,
+      };
+      if (stamped.encryptedEnvelope) {
+        sanitizedRecord.encryptedEnvelope = stamped.encryptedEnvelope;
+      }
+      if (stamped.connectedEmail) {
+        sanitizedRecord.connectedEmail = stamped.connectedEmail;
+      }
+      if (stamped.lastHistoryId) {
+        sanitizedRecord.lastHistoryId = stamped.lastHistoryId;
+      }
+      if (stamped.lastSyncAtIso) {
+        sanitizedRecord.lastSyncAtIso = stamped.lastSyncAtIso;
+      }
+
+      await withRequestTimeout(
+        db
+          .collection(SERVER_OAUTH_VAULT_COLLECTION)
+          .doc(`gmail_${uid}`)
+          .set(sanitizedRecord),
+        4_000
+      );
+      globalForGmailVault.__finguardGmailFirestoreAvailable = true;
+      return "firestore_encrypted";
+    } catch {
+      globalForGmailVault.__finguardGmailFirestoreAvailable = false;
+    }
+  }
+
+  return "memory_encrypted_fallback";
 }
 
 export interface GmailOAuthReadiness {
@@ -65,18 +163,20 @@ export function getGmailOAuthReadiness(originFallback = "http://localhost:3000")
   };
 }
 
-export function getGmailConnectionStatusForUser(uid: string): {
+export async function getGmailConnectionStatusForUser(uid: string): Promise<{
   connected: boolean;
   disconnected: boolean;
   connectedEmail?: string;
   lastHistoryId?: string;
   lastSyncAtIso?: string;
-} {
-  const entry = getGmailVault().get(uid);
+  tokenStorageMode: GmailTokenStorageMode;
+}> {
+  const { entry, storageMode } = await readGmailVaultEntry(uid);
   if (!entry || entry.disconnected || !entry.encryptedEnvelope) {
     return {
       connected: false,
       disconnected: entry?.disconnected ?? true,
+      tokenStorageMode: storageMode,
     };
   }
   return {
@@ -85,6 +185,7 @@ export function getGmailConnectionStatusForUser(uid: string): {
     connectedEmail: entry.connectedEmail,
     lastHistoryId: entry.lastHistoryId,
     lastSyncAtIso: entry.lastSyncAtIso,
+    tokenStorageMode: storageMode,
   };
 }
 
@@ -181,7 +282,7 @@ export async function exchangeGmailCodeAndStoreEncrypted(params: {
   };
 
   const encryptedEnvelope = encryptOAuthTokenPayload(JSON.stringify(tokenPayload));
-  getGmailVault().set(params.uid, {
+  await writeGmailVaultEntry(params.uid, {
     encryptedEnvelope,
     connectedEmail: profile.emailAddress ?? "Connected Gmail",
     lastHistoryId: profile.historyId,
@@ -245,7 +346,7 @@ async function getValidAccessToken(
   entry.encryptedEnvelope = encryptOAuthTokenPayload(
     JSON.stringify(updatedPayload)
   );
-  getGmailVault().set(uid, entry);
+  await writeGmailVaultEntry(uid, entry);
   return updatedPayload.accessToken;
 }
 
@@ -283,7 +384,7 @@ export async function syncAuthorizedGmailMessages(uid: string): Promise<{
   newHistoryId?: string;
   syncedAtIso: string;
 }> {
-  const entry = getGmailVault().get(uid);
+  const { entry } = await readGmailVaultEntry(uid);
   if (!entry || entry.disconnected || !entry.encryptedEnvelope) {
     const err = new Error(
       "Gmail synchronization is disconnected. Connect Gmail first before syncing."
@@ -405,7 +506,7 @@ export async function syncAuthorizedGmailMessages(uid: string): Promise<{
   const syncedAtIso = new Date().toISOString();
   entry.lastHistoryId = latestHistoryId;
   entry.lastSyncAtIso = syncedAtIso;
-  getGmailVault().set(uid, entry);
+  await writeGmailVaultEntry(uid, entry);
 
   return {
     extractedAlertTexts,
@@ -416,8 +517,7 @@ export async function syncAuthorizedGmailMessages(uid: string): Promise<{
 }
 
 export async function disconnectAndRevokeGmailForUser(uid: string): Promise<void> {
-  const vault = getGmailVault();
-  const entry = vault.get(uid);
+  const { entry } = await readGmailVaultEntry(uid);
   if (entry?.encryptedEnvelope) {
     try {
       const parsed = JSON.parse(
@@ -441,7 +541,7 @@ export async function disconnectAndRevokeGmailForUser(uid: string): Promise<void
     }
   }
 
-  vault.set(uid, {
+  await writeGmailVaultEntry(uid, {
     disconnected: true,
     encryptedEnvelope: undefined,
     connectedEmail: undefined,

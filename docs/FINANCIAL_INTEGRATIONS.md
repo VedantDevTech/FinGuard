@@ -49,7 +49,7 @@ flowchart TB
 | Integration Module | Route / Adapter | Current Status Badge | Actual Behavior & Honesty Disclosure |
 | :--- | :--- | :--- | :--- |
 | **Setu Account Aggregator (AA v2)** | `POST /api/connections/aa` (`setu-aa-adapter.ts`) | **`Sandbox`** | Executes real Setu FIU v2 Sandbox calls (`https://fiu-sandbox.setu.co/v2`) when `SETU_AA_CLIENT_ID` & `SETU_AA_CLIENT_SECRET` are set; otherwise runs clearly labeled **Synthetic ReBIT Sandbox Fixtures** (`HDFC-FIP`, `SBI-FIP`, `ICICI-FIP`, `AXIS-FIP`, `KOTAK-FIP`). Never claims live production `bank_confirmed` status in sandbox mode. |
-| **Gmail Financial Sync** | `GET/POST /api/connections/gmail` & `/callback` | **`Live` (when OAuth env configured) / `Disconnected`** | Separate optional OAuth 2.0 flow using narrow `gmail.readonly` scope, AES-256-GCM refresh-token encryption, incremental `users.history.list` sync, and OTP exclusion. Returns a transparent `HTTP 503 missing_credentials` blocker when OAuth env vars are absent—never fabricates sync. |
+| **Gmail Financial Sync** | `GET/POST /api/connections/gmail` & `/callback` | **`Live` (`configured: true` on Cloud Run)** | Separate optional OAuth 2.0 flow using narrow `gmail.readonly` scope, Secret Manager credentials (`:1`), AES-256-GCM token vault (`serverOAuthVault/gmail_{uid}` in server-only Firestore with encrypted memory fallback), incremental `users.history.list` sync, and OTP exclusion. |
 | **Android Bank SMS & UPI Notifications** | `mobile-android/` + `POST /api/connections/companion-ingest` | **`Disconnected` / Companion Project + Manual Fallback** | Standalone native Kotlin + Jetpack Compose companion project (`FinancialSmsReceiver`, `UpiNotificationListenerService` for GPay/PhonePe/Paytm/BHIM, and zero-permission `ShareFallbackActivity`). Filters OTPs on-device before authenticated sync. |
 | **Bank & Card Statement Import** | `/transactions` & `POST /api/transactions/extract` | **`Manual` (Active Now)** | Ephemeral in-memory parsing of CSV (`PapaParse`), Excel (`ExcelJS`), readable PDF (`unpdf`), and consent-gated `gemini-helium` Vision receipts. |
 | **UPI QR & Screenshot Evidence** | `/inbox` & `/security` | **`Manual` (Active Now)** | 100% local `jsQR` UPI payload decoding (never initiates payments) + multi-source corroboration. |
@@ -116,7 +116,7 @@ FinGuard AI uses **Firebase Cloud Messaging HTTP v1** (`https://fcm.googleapis.c
 
 ## 5. Automated Acceptance Verification Results
 
-Verified by `npm test` (**83 / 83 passing tests across 11 Vitest suites**, including `src/features/connections/__tests__/phase4b-integrations-acceptance.test.ts` and `src/features/notifications/__tests__/fcm-notifications-and-privacy.test.ts`):
+Verified by `npm test` (**84 / 84 passing tests across 11 Vitest suites**, including `src/features/connections/__tests__/phase4b-integrations-acceptance.test.ts` and `src/features/notifications/__tests__/fcm-notifications-and-privacy.test.ts`):
 - ✅ **Scenario 1**: One `₹450` Swiggy purchase across **5 sources** (PhonePe notification, HDFC SMS, Gmail alert, Swiggy receipt, Setu AA feed) creates **1 canonical transaction** (`supportingEvidenceCount = 5`) and deducts `₹450` once (`₹20,000` → `₹19,550`), while refusing to merge same-amount/same-time payments to different merchants.
 - ✅ **Scenario 2**: Two genuine `₹20` tea purchases (`RAMESH ENTERPRISES`) remain separate canonical transactions.
 - ✅ **Scenario 3**: Fake/spoofed and unverified `₹1,00,000` salary emails never increase verified available balance or Safe-to-Spend.
@@ -125,4 +125,5 @@ Verified by `npm test` (**83 / 83 passing tests across 11 Vitest suites**, inclu
 - ✅ **Scenario 6**: Credit card repayments settle card dues without duplicating monthly consumption expenses.
 - ✅ **Scenario 7**: Disconnecting/revoking a source (`disconnected` / `REVOKED`) immediately stops future synchronization (`HTTP 409`).
 - ✅ **Scenario 8**: Strict cross-user isolation enforced across client services, server Firebase ID token guards (`email_verified == true`), AES-256-GCM token encryption, and `firestore.rules`.
+- ✅ **Scenario 9**: Production Gmail OAuth consent flow (`POST /api/connections/gmail` `action: "auth_url"`), public Cloud Run callback redirect resolution, and `serverOAuthVault` client-denial rules verified.
 - ✅ **FCM Privacy & 9-Category Suite (`5/5` tests)**: Lock-screen scrubbing strips all `₹`/`INR` figures, 4+ digit numbers/OTPs, account endings, and UPI handles; all 9 financial/security triggers evaluate deterministically with zero duplicate notifications; owner-only `fcmDevices` and `notifications` rules verified in `firestore.rules`.

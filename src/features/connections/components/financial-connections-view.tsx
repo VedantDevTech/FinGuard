@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -187,6 +187,9 @@ export function FinancialConnectionsView({
 
   const breakdown = useMemo(() => calculateSafeToSpend(ledger), [ledger]);
 
+  const onUpdateConnectionRef = useRef(onUpdateConnection);
+  onUpdateConnectionRef.current = onUpdateConnection;
+
   useEffect(() => {
     let active = true;
     const checkStatus = async () => {
@@ -214,6 +217,13 @@ export function FinancialConnectionsView({
             connectedEmail?: string;
           };
           setGmailReadiness(gJson);
+          if (workspaceMode === "personal" && gJson.connected) {
+            void onUpdateConnectionRef.current("conn-gmail-sync", {
+              mode: "live",
+              gmailConnectedEmail: gJson.connectedEmail,
+              lastError: undefined,
+            });
+          }
         }
         if (aaRes.ok) {
           const aaJson = (await aaRes.json()) as {
@@ -231,6 +241,24 @@ export function FinancialConnectionsView({
       active = false;
     };
   }, [getAuthToken, workspaceMode]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const gmailStatus = params.get("gmail");
+    const gmailError = params.get("gmail_error");
+    if (gmailStatus === "connected") {
+      setBanner({
+        tone: "success",
+        text: "Gmail read-only synchronization authorized. Click Sync Now to import recent financial alerts.",
+      });
+    } else if (gmailError) {
+      setBanner({
+        tone: "error",
+        text: `Gmail OAuth authorization did not complete (${gmailError}).`,
+      });
+    }
+  }, []);
 
   const buildAuthHeaders = async (): Promise<Record<string, string>> => {
     const headers: Record<string, string> = {
@@ -753,7 +781,11 @@ export function FinancialConnectionsView({
                           type="button"
                           variant="outline"
                           size="sm"
-                          disabled={isBusy || conn.mode === "disconnected"}
+                          disabled={
+                            isBusy ||
+                            (conn.mode === "disconnected" &&
+                              !gmailReadiness?.connected)
+                          }
                           data-testid="gmail-sync-btn"
                           onClick={() => void handleGmailSyncNow()}
                           className="h-8 text-xs"

@@ -26,6 +26,7 @@ if (typeof window !== "undefined") {
 export const FINGUARD_ADMIN_APP_NAME = "finguard-firebase-admin";
 export const FINGUARD_TOKEN_VERIFIER_APP_NAME = "finguard-firebase-token-verifier";
 export const FINGUARD_FCM_APP_NAME = "finguard-firebase-fcm-v1";
+export const FINGUARD_VAULT_DB_APP_NAME = "finguard-firebase-vault-db";
 
 export type FirebaseAdminAuthMode =
   | "service_account_json"
@@ -261,6 +262,39 @@ export function getFirebaseAdminAuth(): Auth | null {
 export function getFirebaseAdminDb(): Firestore | null {
   const app = getFirebaseAdminApp();
   return app ? getFirestore(app) : null;
+}
+
+/**
+ * Returns a server-only Firestore instance targeting the explicit Firebase project (`finguard-c7d39`)
+ * for persistent encrypted server secret storage (`serverOAuthVault/{uid}`).
+ * Supports explicit Admin credentials or Cloud Run Application Default Credentials (`K_SERVICE`),
+ * allowing callers to fall back gracefully if cross-project `roles/datastore.user` IAM is pending.
+ */
+export function getServerOnlyFirestoreDb(): Firestore | null {
+  const explicitDb = getFirebaseAdminDb();
+  if (explicitDb) return explicitDb;
+
+  const explicitProjectId = resolveExplicitFirebaseProjectId();
+  if (!explicitProjectId) return null;
+
+  const canAttemptAdc = Boolean(
+    process.env.K_SERVICE?.trim() ||
+      process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim() ||
+      process.env.FIREBASE_USE_ADC?.trim().toLowerCase() === "true"
+  );
+  if (!canAttemptAdc) return null;
+
+  let vaultApp = getApps().find((a) => a.name === FINGUARD_VAULT_DB_APP_NAME);
+  if (!vaultApp) {
+    vaultApp = initializeApp(
+      {
+        credential: applicationDefault(),
+        projectId: explicitProjectId,
+      },
+      FINGUARD_VAULT_DB_APP_NAME
+    );
+  }
+  return getFirestore(vaultApp);
 }
 
 /**

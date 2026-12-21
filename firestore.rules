@@ -205,6 +205,11 @@ service cloud.firestore {
       }
     }
 
+    // Server-Only Encrypted OAuth Token Vault (Admin SDK ONLY — zero client SDK access)
+    match /serverOAuthVault/{document=**} {
+      allow read, write: if false;
+    }
+
     // Default deny-all rule for every other path
     match /{document=**} {
       allow read, write: if false;

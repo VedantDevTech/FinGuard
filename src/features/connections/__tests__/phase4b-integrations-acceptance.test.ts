@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { POST as postAaRoute } from "@/app/api/connections/aa/route";
 import { POST as postCompanionIngest } from "@/app/api/connections/companion-ingest/route";
 import { POST as postGmailRoute } from "@/app/api/connections/gmail/route";
+import { GET as getGmailCallbackRoute } from "@/app/api/connections/gmail/callback/route";
 import { createDefaultFinancialConnections } from "@/features/connections/direct-bank/bank-connector";
 import { rupeesToPaise } from "@/features/finance/currency";
 import { createInitialDemoLedgerState } from "@/features/finance/data/synthetic-indian-data";
@@ -438,5 +439,82 @@ describe("Phase 4B — Multi-Source Automatic Financial Integrations & 8 Mandato
     expect(verifySignedOAuthState(`${signedState}tampered`, testKey).valid).toBe(
       false
     );
+  });
+
+  it("Scenario 9: Connect Gmail initiates valid Google OAuth 2.0 consent flow, callback resolves public Cloud Run origin, and serverOAuthVault denies client access", async () => {
+    process.env.FIREBASE_PROJECT_ID = "finguard-c7d39";
+    process.env.GMAIL_OAUTH_CLIENT_ID = "mock-client-id-for-unit-test.apps.googleusercontent.com";
+    process.env.GMAIL_OAUTH_CLIENT_SECRET = "mock-client-secret-for-unit-test";
+    process.env.OAUTH_TOKEN_ENCRYPTION_KEY = "mock-32-char-encryption-key-unit-test-01";
+    process.env.GMAIL_OAUTH_REDIRECT_URI =
+      "https://finguard-ai-7697654769.asia-south1.run.app/api/connections/gmail/callback";
+
+    vi.spyOn(firebaseAdminModule, "verifyFirebaseIdToken").mockResolvedValue({
+      uid: "uid-verified-gmail-user",
+      aud: "finguard-c7d39",
+      iss: "https://securetoken.google.com/finguard-c7d39",
+      auth_time: 1,
+      exp: 2,
+      iat: 1,
+      sub: "uid-verified-gmail-user",
+      email_verified: true,
+      firebase: { identities: {}, sign_in_provider: "google.com" },
+    });
+
+    const connectRes = await postGmailRoute(
+      new Request("http://0.0.0.0:8080/api/connections/gmail", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer valid-token",
+        },
+        body: JSON.stringify({ action: "auth_url" }),
+      })
+    );
+    expect(connectRes.status).toBe(200);
+    const connectJson = (await connectRes.json()) as {
+      mode: string;
+      authUrl: string;
+    };
+    expect(connectJson.mode).toBe("ready");
+
+    const parsedAuthUrl = new URL(connectJson.authUrl);
+    expect(parsedAuthUrl.origin + parsedAuthUrl.pathname).toBe(
+      "https://accounts.google.com/o/oauth2/v2/auth"
+    );
+    expect(parsedAuthUrl.searchParams.get("scope")).toBe(
+      "https://www.googleapis.com/auth/gmail.readonly"
+    );
+    expect(parsedAuthUrl.searchParams.get("redirect_uri")).toBe(
+      "https://finguard-ai-7697654769.asia-south1.run.app/api/connections/gmail/callback"
+    );
+    expect(parsedAuthUrl.searchParams.get("access_type")).toBe("offline");
+    expect(parsedAuthUrl.searchParams.get("prompt")).toBe("consent");
+    expect(parsedAuthUrl.searchParams.get("include_granted_scopes")).toBe("false");
+
+    const stateParam = parsedAuthUrl.searchParams.get("state") ?? "";
+    expect(
+      verifySignedOAuthState(stateParam, process.env.OAUTH_TOKEN_ENCRYPTION_KEY)
+    ).toEqual({
+      valid: true,
+      uid: "uid-verified-gmail-user",
+    });
+
+    // Callback inside Cloud Run container (0.0.0.0:8080) redirects cleanly to public Cloud Run URL
+    const cbRes = await getGmailCallbackRoute(
+      new Request("http://0.0.0.0:8080/api/connections/gmail/callback")
+    );
+    expect([302, 307]).toContain(cbRes.status);
+    expect(cbRes.headers.get("location")).toBe(
+      "https://finguard-ai-7697654769.asia-south1.run.app/connections?gmail_error=missing_code_or_state"
+    );
+
+    // Verify firestore.rules explicitly blocks all direct client access to serverOAuthVault
+    const rules = fs.readFileSync(
+      path.join(process.cwd(), "firestore.rules"),
+      "utf8"
+    );
+    expect(rules).toContain("match /serverOAuthVault/{document=**}");
+    expect(rules).toContain("allow read, write: if false;");
   });
 });
