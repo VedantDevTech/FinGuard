@@ -35,20 +35,11 @@
     <line x1="1000" y1="0" x2="1000" y2="420"/>
   </g>
 
-  <!-- Left Brand Logo & Copy -->
-  <g transform="translate(64, 58)">
-    <rect x="0" y="0" width="76" height="76" rx="20" fill="#0F264A" stroke="#2563EB" stroke-opacity="0.55" stroke-width="2"/>
-    <path d="M38 7 Q49 16 64 18 V37 Q62 56 38 69 Q14 56 12 37 V18 Q27 16 38 7" fill="#10b998"/>
-    <path d="M27 53V24H52L47 31H34V37H48L43 44H34V58Z" fill="#fff"/>
-    <rect x="96" y="16" width="244" height="30" rx="15" fill="#0E2D4F" stroke="#06B6D4" stroke-opacity="0.45"/>
-    <circle cx="114" cy="31" r="5" fill="#14B8A6"/>
-    <text x="128" y="36" fill="#A5F3FC" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="13" font-weight="600">Powered by Google Gemini</text>
-  </g>
-
-  <text x="64" y="205" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="66" font-weight="800" letter-spacing="-1">FinGuard<tspan fill="#14B8A6"> AI</tspan></text>
+  <text x="64" y="104" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="18" font-weight="700" letter-spacing="2">POWERED BY GOOGLE GEMINI</text>
+  <text x="64" y="198" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="66" font-weight="800" letter-spacing="-1">FinGuard<tspan dx="12" fill="#2DD4BF">AI</tspan></text>
   <text x="64" y="252" fill="#E2E8F0" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="26" font-weight="700">Know what you can truly afford.</text>
-  <text x="64" y="286" fill="#94A3B8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="500">See what’s left after bills and savings.</text>
-  <text x="64" y="322" fill="#38BDF8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600">Spending guidance and scam checks for UPI payments</text>
+  <text x="64" y="286" fill="#94A3B8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="17" font-weight="500">See what remains after bills and savings.</text>
+  <text x="64" y="322" fill="#38BDF8" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="15" font-weight="600">Check UPI requests before you pay.</text>
 
   <!-- Bottom Accent Bar -->
   <rect x="64" y="352" width="520" height="4" rx="2" fill="url(#brand-accent)"/>

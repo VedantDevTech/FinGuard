@@ -1,6 +1,10 @@
 <a id="top"></a>
 
 <p align="center">
+  <img src="docs/assets/banners/finguard-logo.svg" width="96" height="96" alt="FinGuard AI shield logo" />
+</p>
+
+<p align="center">
   <a href="#demo"><img src="docs/assets/banners/finguard-hero.svg" width="100%" alt="FinGuard AI — Know what you can truly afford. FinGuard counts three alerts for one ₹450 payment as one expense." /></a>
 </p>
 
@@ -31,14 +35,16 @@
 
 # FinGuard AI
 
-**Can I spend ₹28,500 on a phone if my bank balance is ₹1,50,000?** In the demo, that purchase would put Aarav ₹8,500 over budget. FinGuard shows him where the money went and checks suspicious payment requests before he sends money.
+**Can Aarav afford a ₹28,500 phone?**
+
+Aarav has **₹1,50,000** across three accounts. After bills and savings, he has **₹20,000** left until payday. FinGuard shows why the phone would put him **₹8,500 over budget** and checks the payment request for signs of a scam.
 
 <a id="demo"></a>
 
-## 🎬 Quick start for judges
+## 🎬 Demo walkthrough
 
-> [!IMPORTANT]
-> The [original Cloud Run deployment](https://finguard-ai-7697654769.asia-south1.run.app/) returned HTTP 503 on 21 December 2026. The walkthrough below works directly on GitHub. For the interactive version, follow the [local setup](#setup) and open `/demo` with fictional data.
+> [!NOTE]
+> The [hosted demo](https://finguard-ai-7697654769.asia-south1.run.app/demo) was unavailable at the last check on 21 December 2026. Explore the examples below or [run the demo locally](#setup) with fictional data.
 
 | Explore | Route in the app | What to try |
 |---|---|---|
@@ -49,7 +55,7 @@
 | [Statement imports](public/samples/) | `/demo/transactions` | Import the [fictional HDFC statement](public/samples/hdfc-bank-statement-sample.csv). |
 
 **Explore the project**  
-[Problem](#problem) · [Solution](#budget) · [Features](#scenarios) · [Workflow](#workflow) · [Architecture](#architecture) · [Tech stack](#stack)  
+[Problem](#problem) · [Solution](#budget) · [Features](#scenarios) · [Workflow](#workflow) · [Data sources](#sources) · [Architecture](#architecture) · [Tech stack](#stack)  
 [Innovation](#innovation) · [Impact](#impact) · [Feasibility](#feasibility) · [Business model](#business) · [Roadmap](#roadmap) · [Setup](#setup)
 
 <a id="problem"></a>
@@ -68,7 +74,8 @@ FinGuard combines a spending plan with a financial inbox and a scam checker. It 
 
 <img src="docs/assets/infographics/at-a-glance.svg" alt="Three accounts total ₹1,50,000. After ₹50,000 in existing savings, ₹70,000 in bills and ₹10,000 in new savings, ₹20,000 remains for 13 days." width="100%" />
 
-**Aarav’s demo budget**
+<details>
+<summary><strong>See the calculation behind ₹20,000</strong></summary>
 
 | Calculation | Amount |
 |---|---:|
@@ -77,6 +84,8 @@ FinGuard combines a spending plan with a financial inbox and a scam checker. It 
 | Unpaid bills and essential expenses | −₹70,000 |
 | This month’s savings goal | −₹10,000 |
 | **Safe-to-Spend** | **₹20,000** |
+
+</details>
 
 With 13 days until payday, Aarav has about **₹1,538 per day**. The reserves only affect the budget. FinGuard cannot move or lock money in an external bank account.
 
@@ -303,6 +312,14 @@ npm run build
 ---
 
 <p align="center">
-  <strong>FinGuard AI · Know what you can truly afford.</strong><br />
-  <a href="Design.md">Design</a> · <a href="docs/IMPLEMENTATION_REPORT.md">Implementation report</a> · <a href="docs/FINANCIAL_INTEGRATIONS.md">Integrations</a> · <a href="#top">Back to top ↑</a>
+  <a href="#top"><img src="docs/assets/banners/finguard-footer.svg" width="100%" alt="FinGuard AI · Know what you can truly afford. Built by Vedant Chidrawar for Gemini 4 Sprints, Pune Edition." /></a>
+</p>
+
+<p align="center">
+  <a href="#demo">Demo walkthrough</a> ·
+  <a href="Design.md">Design</a> ·
+  <a href="docs/IMPLEMENTATION_REPORT.md">Implementation report</a> ·
+  <a href="docs/FINANCIAL_INTEGRATIONS.md">Integrations</a> ·
+  <a href="https://github.com/VedantDevTech">Vedant Chidrawar</a> ·
+  <a href="#top"><strong>Back to top ↑</strong></a>
 </p>
