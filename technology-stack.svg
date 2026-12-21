@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" fill="none" role="img" aria-label="FinGuard technology stack">
+  <rect width="1200" height="340" rx="16" fill="#081633"/>
+  <text x="40" y="38" fill="#38BDF8" font-family="system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.2">TECHNOLOGY STACK  /  WEB, MOBILE AND CLOUD</text>
+
+  
+  <g transform="translate(40, 56)">
+    <rect width="265" height="120" rx="12" fill="#0F2347" stroke="#2563EB"/>
+    <text x="18" y="28" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="11" font-weight="800">WEB INTERFACE</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Next.js 15 and React 19</text>
+    <text x="18" y="76" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Tailwind CSS 4 and Radix UI</text>
+    <text x="18" y="96" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Recharts and Lucide icons</text>
+  </g>
+
+  <g transform="translate(325, 56)">
+    <rect width="265" height="120" rx="12" fill="#0F2347" stroke="#06B6D4"/>
+    <text x="18" y="28" fill="#22D3EE" font-family="system-ui, sans-serif" font-size="11" font-weight="800">SERVER</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Next.js route handlers</text>
+    <text x="18" y="76" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">TypeScript and Node.js</text>
+    <text x="18" y="96" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Zod validation</text>
+  </g>
+
+  <g transform="translate(610, 56)">
+    <rect width="265" height="120" rx="12" fill="#0F2347" stroke="#0D9488"/>
+    <text x="18" y="28" fill="#2DD4BF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">IDENTITY AND DATA</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Firebase Authentication</text>
+    <text x="18" y="76" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Cloud Firestore</text>
+    <text x="18" y="96" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Firebase Cloud Messaging</text>
+  </g>
+
+  <g transform="translate(895, 56)">
+    <rect width="265" height="120" rx="12" fill="#0D3B3E" stroke="#14B8A6"/>
+    <text x="18" y="28" fill="#5EEAD4" font-family="system-ui, sans-serif" font-size="11" font-weight="800">AI AND VISION</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Google Gemini API</text>
+    <text x="18" y="76" fill="#99F6E4" font-family="system-ui, sans-serif" font-size="12">Google Gen AI SDK</text>
+    <text x="18" y="96" fill="#99F6E4" font-family="system-ui, sans-serif" font-size="12">Text and screenshot analysis</text>
+  </g>
+
+  
+  <g transform="translate(40, 194)">
+    <rect width="360" height="114" rx="12" fill="#0F2347" stroke="#2563EB"/>
+    <text x="18" y="28" fill="#60A5FA" font-family="system-ui, sans-serif" font-size="11" font-weight="800">IMPORTS</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">PapaParse and ExcelJS</text>
+    <text x="18" y="78" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">unpdf and jsQR</text>
+  </g>
+
+  <g transform="translate(420, 194)">
+    <rect width="360" height="114" rx="12" fill="#0F2347" stroke="#06B6D4"/>
+    <text x="18" y="28" fill="#22D3EE" font-family="system-ui, sans-serif" font-size="11" font-weight="800">ANDROID AND CLOUD</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Kotlin and Jetpack Compose</text>
+    <text x="18" y="78" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">Google Cloud Run in Mumbai</text>
+  </g>
+
+  <g transform="translate(800, 194)">
+    <rect width="360" height="114" rx="12" fill="#0F2347" stroke="#0D9488"/>
+    <text x="18" y="28" fill="#2DD4BF" font-family="system-ui, sans-serif" font-size="11" font-weight="800">QUALITY</text>
+    <text x="18" y="54" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="700">Vitest and ESLint</text>
+    <text x="18" y="78" fill="#CBD5E1" font-family="system-ui, sans-serif" font-size="12">TypeScript checks and GitHub</text>
+  </g>
+</svg>
