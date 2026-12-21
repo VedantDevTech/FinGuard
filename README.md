@@ -1,32 +1,269 @@
+<a id="top"></a>
+
+<p align="center">
+  <a href="#demo"><img src="docs/assets/banners/finguard-hero.svg" width="100%" alt="FinGuard AI — Know what you can truly afford. FinGuard counts three alerts for one ₹450 payment as one expense." /></a>
+</p>
+
+<p align="center">
+  <strong>Built by <a href="https://github.com/VedantDevTech">Vedant Chidrawar</a></strong><br />
+  Google Gemini 4 Sprints · Pune Edition · Finance
+</p>
+
+<p align="center">
+  <a href="#demo"><img src="docs/assets/buttons/demo-guide.svg" alt="Explore the demo walkthrough" width="340" /></a>
+</p>
+
+<p align="center">
+  <a href="#budget"><img src="https://img.shields.io/badge/Safe_to_Spend-Budget_demo-2563EB?style=for-the-badge" alt="Safe-to-Spend demo" /></a>
+  <a href="#scenarios"><img src="https://img.shields.io/badge/Financial_Inbox-8_scenarios-0D9488?style=for-the-badge" alt="Eight Inbox scenarios" /></a>
+  <a href="#shield"><img src="https://img.shields.io/badge/FinGuard_Shield-Scam_checks-7C3AED?style=for-the-badge" alt="FinGuard Shield" /></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Gemini-4285F4?style=flat-square&amp;logo=googlegemini&amp;logoColor=white" alt="Gemini" />
+  <img src="https://img.shields.io/badge/Cloud_Run-1967D2?style=flat-square&amp;logo=googlecloud&amp;logoColor=white" alt="Cloud Run" />
+  <img src="https://img.shields.io/badge/Firebase-C54D07?style=flat-square&amp;logo=firebase&amp;logoColor=white" alt="Firebase" />
+  <img src="https://img.shields.io/badge/Next.js_15-111827?style=flat-square&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&amp;logo=typescript&amp;logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Kotlin-7951CF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Vitest-397543?style=flat-square&amp;logo=vitest&amp;logoColor=white" alt="Vitest" />
+</p>
+
 # FinGuard AI
 
-> **Know what you can truly afford.**  
-> Proactive financial intelligence, multi-source financial inbox reconciliation, FinGuard Shield scam & QR protection, and deterministic **Safe-to-Spend** guardian for Indian users — built for **Google Gemini 4 Sprints** (Finance Track).
+**Can I spend ₹28,500 on a phone if my bank balance is ₹1,50,000?** In the demo, that purchase would put Aarav ₹8,500 over budget. FinGuard shows him where the money went and checks suspicious payment requests before he sends money.
 
-## Live Deployment (Google Cloud Run — `asia-south1`)
+<a id="demo"></a>
 
-- **Live Production Application:** https://finguard-ai-7697654769.asia-south1.run.app
-- **Direct Jury Evaluation Workspace (Synthetic Demo):** https://finguard-ai-7697654769.asia-south1.run.app/demo
-- **Jury Financial Inbox & 8 Scenarios:** https://finguard-ai-7697654769.asia-south1.run.app/demo/inbox
-- **Jury Connections Center (Setu AA Sandbox):** https://finguard-ai-7697654769.asia-south1.run.app/demo/connections
-- **Jury FinGuard Shield (Live `gemini-helium` & QR Guard):** https://finguard-ai-7697654769.asia-south1.run.app/demo/security
-- **Service Health Check:** https://finguard-ai-7697654769.asia-south1.run.app/api/health
+## 🎬 Quick start for judges
 
----
+> [!IMPORTANT]
+> The [original Cloud Run deployment](https://finguard-ai-7697654769.asia-south1.run.app/) returned HTTP 503 on 21 December 2026. The walkthrough below works directly on GitHub. For the interactive version, follow the [local setup](#setup) and open `/demo` with fictional data.
 
-## Overview
+| Explore | Route in the app | What to try |
+|---|---|---|
+| [Dashboard](#budget) | `/demo` | Expand the balance breakdown and check the daily allowance. |
+| [Financial Inbox](#scenarios) | `/demo/inbox` | Select **Run Scenario** for the Swiggy order, then compare the two tea purchases. |
+| [FinGuard Shield](#shield) | `/demo/security` | Review a refund request or scan the sample UPI QR code. |
+| [Connections](#sources) | `/demo/connections` | Inspect the Setu sandbox and check the status of each source. |
+| [Statement imports](public/samples/) | `/demo/transactions` | Import the [fictional HDFC statement](public/samples/hdfc-bank-statement-sample.csv). |
 
-Visible bank balances can be misleading when rent, EMIs, utilities, credit card statement dues, and emergency savings share the same liquid accounts—and fragmented SMS, email, and UPI alerts make duplicate deductions and payment scams difficult to catch. **FinGuard AI**:
-- Consolidates multi-bank balances and computes deterministic integer-paise **Safe-to-Spend** and daily allowances.
-- Reconciles pasted Indian bank SMS, transaction emails, UPI alerts, receipts, QR codes, and CSV/XLSX/PDF statements in the **Multi-Source Financial Inbox (`/inbox`)** so a single payment arriving from 3 channels is counted **once**, while unverified salary/credit texts never inflate balances prematurely.
-- Protects users via **FinGuard Shield (`/security`)** with live server-side **Google Gemini (`gemini-helium`) scam & screenshot detection**, **Fake Money-Received verification**, **local browser UPI QR decoding (`jsQR`)**, configurable **Sleep Guard** behavioral risk thresholds, **Firebase Cloud Messaging (FCM HTTP v1)** privacy-safe Web Push notifications, and direct **`1930`** National Cybercrime Helpline emergency guidance.
-- Secures personal data with **Firebase Google Authentication** and owner-isolated **Cloud Firestore** (`finguard-c7d39`).
+**Explore the project**  
+[Problem](#problem) · [Solution](#budget) · [Features](#scenarios) · [Workflow](#workflow) · [Architecture](#architecture) · [Tech stack](#stack)  
+[Innovation](#innovation) · [Impact](#impact) · [Feasibility](#feasibility) · [Business model](#business) · [Roadmap](#roadmap) · [Setup](#setup)
 
-> **Important Disclosure:** FinGuard AI never requests bank passwords, PDF passwords, UPI PINs, OTPs, CVVs, or full card/account numbers, never claims an account is 100% safe, never claims to physically block external UPI/banking apps, and never claims unauthorized background SMS, Gmail, or live bank API access. Messages containing OTPs are automatically excluded from external AI processing, and raw SMS/email texts are never permanently stored.
+<a id="problem"></a>
 
----
+## 🧩 Problem statement
 
-## Application Routes
+A bank balance includes money already committed to rent, monthly loan instalments (EMIs), credit card bills and savings. Even a careful user can lose track of what remains when one payment generates a bank SMS, a UPI alert and an email receipt.
+
+A different problem arises when someone sends a payment screenshot and demands an immediate refund. **Did the money actually arrive?** A convincing message alone cannot answer that question.
+
+<a id="budget"></a>
+
+## 💡 Proposed solution
+
+FinGuard combines a spending plan with a financial inbox and a scam checker. It matches payment records, calculates what remains until payday and shows the evidence behind a warning.
+
+<img src="docs/assets/infographics/at-a-glance.svg" alt="Three accounts total ₹1,50,000. After ₹50,000 in existing savings, ₹70,000 in bills and ₹10,000 in new savings, ₹20,000 remains for 13 days." width="100%" />
+
+**Aarav’s demo budget**
+
+| Calculation | Amount |
+|---|---:|
+| Balance across three bank accounts | ₹1,50,000 |
+| Existing savings | −₹50,000 |
+| Unpaid bills and essential expenses | −₹70,000 |
+| This month’s savings goal | −₹10,000 |
+| **Safe-to-Spend** | **₹20,000** |
+
+With 13 days until payday, Aarav has about **₹1,538 per day**. The reserves only affect the budget. FinGuard cannot move or lock money in an external bank account.
+
+<a id="scenarios"></a>
+
+## 🧪 Core features and eight demo scenarios
+
+Each row corresponds to a fictional example in the Financial Inbox.
+
+| # | Feature | Example | What to check |
+|---:|---|---|---|
+| 01 | 💰 Salary cycle | ₹1,00,000 salary alert | Confirm the credit before starting the new cycle. Apply reserves once. |
+| 02 | 🧾 Payment matching | ₹450 Swiggy order across three sources | Count one expense and retain the matching evidence. |
+| 03 | 🌙 Sleep Guard | ₹35,000 to a new payee at 2:34 am | Explain why the time, amount and unfamiliar payee warrant review. |
+| 04 | 🛡️ Scam scanner | A fake SBI message threatens account suspension | Identify the suspicious link and pressure to act. |
+| 05 | 🔎 Credit verification | A stranger requests a ₹15,000 refund | Look for a matching deposit and exclude unverified income. |
+| 06 | ☕ Merchant Memory | Two ₹20 tea purchases hours apart | Preserve both payments and let the user recognize a familiar merchant. |
+| 07 | ⚡ Rapid payments | Three ₹4,900 transfers in quick succession | Flag the pattern and show the combined ₹14,700. |
+| 08 | 📱 QR Guard | ₹28,500 UPI request | Compare the amount with ₹20,000 available and show the ₹8,500 gap. |
+
+<a id="workflow"></a>
+
+## 🔄 Workflow
+
+<img src="docs/assets/infographics/solution-overview.svg" width="100%" alt="FinGuard checks the merchant, time and payment references to match three alerts. A single ₹450 debit avoids a ₹900 overcount." />
+
+1. **Set up the salary cycle.** Add accounts, payday, outstanding bills, cards and a savings target.
+2. **Bring in records.** Choose a connection, paste a message, scan a QR code or import a statement.
+3. **Read the transaction.** Extract the amount, payment direction, merchant, timestamp and available reference numbers.
+4. **Resolve matches.** Group evidence for the same payment. Keep separate purchases distinct and ask for confirmation when a credit is uncertain.
+5. **Update the budget.** Deduct unpaid commitments and protected savings, then divide the remainder across the days until payday.
+6. **Review risk.** Check the amount, timing, payee and payment frequency. For suspicious messages or screenshots, review Gemini’s explanation before deciding what to do.
+
+<a id="shield"></a>
+
+### 🛡️ FinGuard Shield in action
+
+> “I sent you ₹15,000 by mistake. Please send it back now.”
+
+Gemini can explain why an urgent refund request deserves caution. FinGuard separately looks for a matching deposit in the available records. If it finds none, **the claim adds ₹0 to the budget**. An incomplete statement can also explain a missing record, so the user should check the bank app before acting.
+
+<a id="sources"></a>
+
+## 🔌 Financial data sources
+
+| Source | How FinGuard receives data | Availability |
+|---|---|---|
+| Account Aggregator | Setu AA v2 adapter for HDFC, SBI, ICICI, Axis and Kotak | Sandbox with credentials or synthetic fixtures |
+| Direct bank APIs | Connector interface for authorized banking partners | Production access pending |
+| Bank SMS and UPI | Android companion for permitted SMS and Google Pay, PhonePe, Paytm and BHIM notifications | Device permissions and setup required. Manual paste also works. |
+| Email | Gmail API with separate read-only OAuth consent | Requires configuration and opt-in |
+| E-commerce | Purchase receipts, order emails and payment screenshots | User-supplied evidence |
+| QR codes | Local decoding with jsQR | Manual scan or upload |
+| Bank and card records | Readable PDF, Excel, typed transactions and manual CSV upload | File import or manual entry |
+
+See the [integration guide](docs/FINANCIAL_INTEGRATIONS.md) for configuration, consent and connection limits.
+
+<a id="architecture"></a>
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart TD
+    A["Bank records and payment alerts"] --> D["Financial Inbox"]
+    B["Statements and receipts"] --> D
+    C["UPI QR code"] --> Q["Local QR decoder"]
+    D --> E["Parse and match records"]
+    E --> F["Confirmed transactions"]
+    E --> G["Credits awaiting review"]
+    G -->|User confirms| F
+    F --> H["Safe-to-Spend engine"]
+    F --> I["Timing and frequency checks"]
+    Q --> J["QR affordability check"]
+    H --> J
+    K["Eligible messages and screenshots"] --> L["Server-side Gemini API"]
+    L --> M["FinGuard Shield"]
+    I --> M
+    J --> M
+    H --> N["Dashboard"]
+    M --> N
+    classDef money fill:#D1FAE5,stroke:#059669,color:#064E3B
+    classDef risk fill:#E0E7FF,stroke:#6366F1,color:#312E81
+    class H,J,N money
+    class L,M,I risk
+```
+
+**Identity and storage.** Firebase Authentication identifies each signed-in user. Cloud Firestore stores personal records by user. The isolated jury demo keeps fictional records in the browser.
+
+**Privacy.** The app filters out OTP messages before external AI analysis and keeps Gemini credentials on the server. It avoids permanently storing raw SMS and email bodies. Never enter bank passwords, PINs, CVVs, OTPs or full card numbers. Use fictional data for demonstrations.
+
+<a id="stack"></a>
+
+## 🧰 Technology stack
+
+<img src="docs/assets/infographics/technology-stack.svg" width="100%" alt="Next.js and React, TypeScript, Firebase, Gemini, statement parsers, Android, Cloud Run and Vitest" />
+
+| Component | Responsibility |
+|---|---|
+| Google Gemini via `@google/genai` | Reviews text and screenshots, suggests categories and explains warning signs. |
+| TypeScript and Zod | Validate inputs and calculate financial amounts in integer paise. |
+| Firebase Auth, Firestore and Cloud Messaging | Manage identity, per-user records and optional notifications with sensitive lock-screen details removed. |
+| PapaParse, ExcelJS, unpdf and jsQR | Read statements and extract UPI QR details. |
+| Next.js 15, React 19, Tailwind CSS, Radix UI and Recharts | Present the dashboard, import flow and financial breakdowns. |
+| Kotlin and Jetpack Compose | Support the Android companion. |
+| Google Cloud Run | Hosts the standalone Next.js build in Mumbai (`asia-south1`) when deployed. |
+
+<a id="innovation"></a>
+
+## ✨ Innovation and uniqueness
+
+- **One payment can have several witnesses.** Matching a bank SMS with a UPI alert can strengthen the evidence without adding another expense.
+- **The same amount can represent different purchases.** The tea example checks the opposite failure mode, where an overly aggressive filter would erase real spending.
+- **A payment can be genuine and still exceed the budget.** QR Guard checks affordability independently of scam risk.
+- **AI and arithmetic have separate roles.** Gemini explains suspicious language. The spending engine uses whole paise, so a model response cannot set the available balance.
+
+<a id="impact"></a>
+
+## 🎯 Impact and benefits
+
+These are expected benefits and proposed pilot measures. The demo uses synthetic records.
+
+| People | Expected benefit | What a pilot would measure |
+|---|---|---|
+| Salaried households | Preserve funds for bills and savings | Salary cycles completed without spending reserved funds |
+| Students | Track frequent small payments accurately | Duplicate entries removed and genuine payments merged by mistake |
+| First-time UPI users | Recognize refund pressure | Users who verify a deposit in a simulated scam |
+| Frequent payers | Spot unusual transfers with fewer distractions | Missed suspicious transfers and false alerts |
+
+<a id="feasibility"></a>
+
+## 📊 Feasibility and viability
+
+The prototype supports statement imports and a synthetic demo without a production banking agreement. The project lists **83 automated tests across 11 suites** covering software behavior. A field pilot would still need to measure detection accuracy and user outcomes.
+
+For a pilot, track monthly Gemini requests, image processing costs, Cloud Run usage, Firestore operations and support time per active household. Compare those costs with subscription income and partner fees before expanding.
+
+<a id="business"></a>
+
+## 💼 Proposed business model
+
+| Offering | Who pays | What they receive |
+|---|---|---|
+| Free personal plan | No charge | Basic budgeting, manual imports and scam checks |
+| Household subscription | Individuals or families | Shared budgets, cash-flow forecasts and EMI simulations |
+| Partner licensing | Banks and payment providers | A paid pilot for contextual warnings inside an authorized payment flow |
+
+Pricing and willingness to pay remain open questions. An initial pilot would measure repeat use, conversion and monthly cost per household.
+
+<a id="roadmap"></a>
+
+## 🗺️ Future scope
+
+- Test Hindi and Marathi voice guidance with people who prefer spoken explanations.
+- Add purchase simulations that show how a new EMI changes the next salary cycle.
+- Validate Android and Gmail imports with consenting pilot users.
+- Pursue authorized production banking connections and payment-provider partnerships for extra confirmation on unusual transfers.
+
+FinGuard currently provides warnings. Bank-level restrictions, authentication challenges and payment rejection require a participating issuer or payment provider.
+
+<a id="setup"></a>
+
+## 🛠️ Local setup and verification
+
+```bash
+git clone https://github.com/VedantDevTech/FinGuard.git
+cd FinGuard
+npm install
+cp .env.example .env.local
+```
+
+Configure Firebase and `GEMINI_API_KEY` in `.env.local` using [the example configuration](.env.example). Keep secrets out of version control. Gmail and Setu have separate settings in the [integration guide](docs/FINANCIAL_INTEGRATIONS.md).
+
+```bash
+npm run dev
+```
+
+Open [localhost:3000/demo](http://localhost:3000/demo) and use the [sample files](public/samples/). Run the following checks from a second terminal in the project directory.
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+<details>
+<summary><strong>Application route reference</strong></summary>
 
 | Route | Purpose |
 | :--- | :--- |
@@ -48,50 +285,24 @@ Visible bank balances can be misleading when rent, EMIs, utilities, credit card 
 | `/demo/security` | Isolated evaluation FinGuard Shield scam scanner, Sleep Guard, fake-credit verifier & sample UPI QR guard |
 | `/demo/transactions` | Isolated evaluation transactions, 6-step import wizard & downloadable sample files |
 
----
+</details>
 
-## Tech Stack
+<details>
+<summary><strong>Original Cloud Run endpoints</strong></summary>
 
-- **Framework:** Next.js 15 (App Router, `output: "standalone"` for Google Cloud Run)
-- **Language:** TypeScript (strict mode + integer paise arithmetic, `₹1 = 100 paise`)
-- **Authentication, Push & Database:** Firebase Authentication (Email/Password + Google OAuth, mandatory email verification & cross-provider `linkWithCredential`), **Firebase Cloud Messaging HTTP v1** (`NEXT_PUBLIC_FIREBASE_VAPID_KEY`, `/firebase-messaging-sw.js`, privacy-safe lock-screen scrubbing) & Cloud Firestore (`finguard-c7d39`) + `firebase-admin` cross-project server token verification
-- **Multi-Source Ingestion & Security:** Deterministic Indian SMS/Email/UPI parser, `jsQR` (local UPI QR decoding), `PapaParse` (CSV), `ExcelJS` (`.xlsx`), `unpdf` (local readable PDF extraction), and `@google/genai` `gemini-helium` structured scam/categorization/vision endpoints
-- **UI & Visualizations:** React 19, Tailwind CSS v4, Radix UI / shadcn primitives, Lucide Icons, Framer Motion, Recharts
-- **Validation & Testing:** Zod v4, Vitest (**83 automated tests across 11 suites**, including all Phase 1–4B financial, auth, salary-cycle, FCM privacy/deduplication, and 5-source integration acceptance suites)
+- [Home](https://finguard-ai-7697654769.asia-south1.run.app/)
+- [Jury demo](https://finguard-ai-7697654769.asia-south1.run.app/demo)
+- [Financial Inbox](https://finguard-ai-7697654769.asia-south1.run.app/demo/inbox)
+- [Connections](https://finguard-ai-7697654769.asia-south1.run.app/demo/connections)
+- [Shield](https://finguard-ai-7697654769.asia-south1.run.app/demo/security)
+- [Transactions](https://finguard-ai-7697654769.asia-south1.run.app/demo/transactions)
+- [Health check](https://finguard-ai-7697654769.asia-south1.run.app/api/health)
 
----
-
-## Fictional Sample Files & Jury Scenarios (`public/samples/` & `/demo/inbox`)
-
-- **8 One-Click Jury Scenarios (`/demo/inbox`)**: Salary cycle confirmation (`₹1,00,000`), 3-source `₹450` Swiggy corroboration, `02:34 AM` `₹35,000` new-beneficiary alert, fake SBI KYC phishing scan, fake `₹15,000` credit refund-pressure check, `₹20` daily tea Merchant Memory, `₹4,900 × 3` rapid split-payment velocity alert, and `₹28,500` QR Safe-to-Spend guard.
-- **7 Fictional Sample Files (`public/samples/`)**: `hdfc-bank-statement-sample.csv`, `sbi-bank-statement-sample.csv`, `icici-bank-statement-sample.csv`, `credit-card-statement-sample.csv`, `synthetic-bank-statement-sample.pdf`, `sample-upi-receipt.png`, and `sample-high-value-upi-qr.png`.
+</details>
 
 ---
 
-## Future Roadmap & External Approval Dependencies
-
-The following roadmap capabilities are **planned** (never claimed as currently live) and depend on external regulatory, platform, or banking approvals:
-1. **Production Account Aggregator (AA) Integration** — Requires RBI NBFC-AA FIU licensing/onboarding, ReBIT Sahamati certification, and user DEPA consent artifacts.
-2. **Automatic Android SMS Ingestion** — Requires a native Android app with Google Play `READ_SMS` policy approval and runtime device permissions (unavailable in web browsers).
-3. **Gmail Financial Message Synchronization** — Requires Google OAuth `gmail.readonly` restricted-scope verification, CASA Tier-2 security audit, and separate opt-in consent.
-4. **Bank-Integrated Adaptive Authentication** — Requires issuer bank / NPCI risk-signal webhook partnerships.
-5. **Bank-Enforced Sleep Guard** — Requires PSP/issuer nocturnal cooling-off enforcement hooks (currently advisory night-window alerting only).
-6. **Biometric Transaction Confirmation** — Requires WebAuthn/FIDO2 passkey binding with a licensed payment service provider.
-7. **Bank-Authorized Suspicious Payment Rejection** — Requires real-time issuer pre-settlement authorization APIs.
-8. **Emergency Bank-Level Payment Restrictions** — Requires official bank freeze APIs (currently provides incident export + **`1930`** / `https://cybercrime.gov.in/` guidance).
-
----
-
-## Local Setup & Verification
-
-```bash
-npm install
-cp .env.example .env.local   # Populate Firebase & GEMINI_API_KEY values
-npm run dev                  # Start at http://localhost:3000
-npm test                     # Run all 83 Vitest automated tests
-npm run typecheck            # Run strict TypeScript verification
-npm run lint                 # Run ESLint (0 errors, 0 warnings)
-npm run build                # Build standalone Google Cloud Run bundle
-```
-
-See [`Design.md`](./Design.md), [`docs/FINANCIAL_INTEGRATIONS.md`](./docs/FINANCIAL_INTEGRATIONS.md), and [`docs/IMPLEMENTATION_REPORT.md`](./docs/IMPLEMENTATION_REPORT.md) for the complete architecture, integration setup, Firestore schema, and Cloud Run deployment details.
+<p align="center">
+  <strong>FinGuard AI · Know what you can truly afford.</strong><br />
+  <a href="Design.md">Design</a> · <a href="docs/IMPLEMENTATION_REPORT.md">Implementation report</a> · <a href="docs/FINANCIAL_INTEGRATIONS.md">Integrations</a> · <a href="#top">Back to top ↑</a>
+</p>
