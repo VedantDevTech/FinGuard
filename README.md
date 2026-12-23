@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://finguard.vedantai.me/"><img src="https://img.shields.io/badge/Website-Live-00875A?style=for-the-badge&amp;labelColor=071B38" alt="Website live — Open FinGuard AI" /></a><br />
+  <a href="https://finguard.vedantai.me/"><img src="docs/assets/buttons/website-live.svg" width="640" alt="WEBSITE LIVE — CLICK HERE to open FinGuard AI" /></a><br />
   <strong><a href="https://finguard.vedantai.me/">finguard.vedantai.me</a></strong>
 </p>
 
