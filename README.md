@@ -5,7 +5,12 @@
 </p>
 
 <p align="center">
-  <a href="#demo"><img src="docs/assets/banners/finguard-hero.svg" width="100%" alt="FinGuard AI — Know what you can truly afford. FinGuard counts three alerts for one ₹450 payment as one expense." /></a>
+  <a href="https://finguard.vedantai.me/"><img src="docs/assets/banners/finguard-hero.svg" width="100%" alt="FinGuard AI — Know what you can truly afford. FinGuard counts three alerts for one ₹450 payment as one expense." /></a>
+</p>
+
+<p align="center">
+  <a href="https://finguard.vedantai.me/"><img src="https://img.shields.io/badge/Website-Live-00875A?style=for-the-badge&amp;labelColor=071B38" alt="Website live — Open FinGuard AI" /></a><br />
+  <strong><a href="https://finguard.vedantai.me/">finguard.vedantai.me</a></strong>
 </p>
 
 <p align="center">
@@ -25,6 +30,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Gemini-4285F4?style=flat-square&amp;logo=googlegemini&amp;logoColor=white" alt="Gemini" />
+  <img src="https://img.shields.io/badge/Azure_Container_Apps-0078D4?style=flat-square" alt="Azure Container Apps" />
   <img src="https://img.shields.io/badge/Cloud_Run-1967D2?style=flat-square&amp;logo=googlecloud&amp;logoColor=white" alt="Cloud Run" />
   <img src="https://img.shields.io/badge/Firebase-C54D07?style=flat-square&amp;logo=firebase&amp;logoColor=white" alt="Firebase" />
   <img src="https://img.shields.io/badge/Next.js_15-111827?style=flat-square&amp;logo=nextdotjs&amp;logoColor=white" alt="Next.js 15" />
@@ -44,7 +50,7 @@ Aarav has **₹1,50,000** across three accounts. After bills and savings, he has
 ## 🎬 Demo walkthrough
 
 > [!NOTE]
-> The [hosted demo](https://finguard-ai-7697654769.asia-south1.run.app/demo) was unavailable at the last check on 21 December 2026. Explore the examples below or [run the demo locally](#setup) with fictional data.
+> [Open the live demo](https://finguard.vedantai.me/demo) to follow along with fictional data, or [run it locally](#setup).
 
 | Explore | Route in the app | What to try |
 |---|---|---|
@@ -190,7 +196,8 @@ flowchart TD
 | PapaParse, ExcelJS, unpdf and jsQR | Read statements and extract UPI QR details. |
 | Next.js 15, React 19, Tailwind CSS, Radix UI and Recharts | Present the dashboard, import flow and financial breakdowns. |
 | Kotlin and Jetpack Compose | Support the Android companion. |
-| Google Cloud Run | Hosts the standalone Next.js build in Mumbai (`asia-south1`) when deployed. |
+| Azure Container Apps | Hosts [FinGuard AI](https://finguard.vedantai.me/) in Malaysia West using the Next.js Docker image. |
+| Google Cloud Run | Hosted the [original hackathon submission](https://finguard-ai-7697654769.asia-south1.run.app/) in Mumbai. The original link may be unavailable. |
 
 <a id="innovation"></a>
 
@@ -297,15 +304,15 @@ npm run build
 </details>
 
 <details>
-<summary><strong>Original Cloud Run endpoints</strong></summary>
+<summary><strong>Live FinGuard links</strong></summary>
 
-- [Home](https://finguard-ai-7697654769.asia-south1.run.app/)
-- [Jury demo](https://finguard-ai-7697654769.asia-south1.run.app/demo)
-- [Financial Inbox](https://finguard-ai-7697654769.asia-south1.run.app/demo/inbox)
-- [Connections](https://finguard-ai-7697654769.asia-south1.run.app/demo/connections)
-- [Shield](https://finguard-ai-7697654769.asia-south1.run.app/demo/security)
-- [Transactions](https://finguard-ai-7697654769.asia-south1.run.app/demo/transactions)
-- [Health check](https://finguard-ai-7697654769.asia-south1.run.app/api/health)
+- [Home](https://finguard.vedantai.me/)
+- [Jury demo](https://finguard.vedantai.me/demo)
+- [Financial Inbox](https://finguard.vedantai.me/demo/inbox)
+- [Connections](https://finguard.vedantai.me/demo/connections)
+- [Shield](https://finguard.vedantai.me/demo/security)
+- [Transactions](https://finguard.vedantai.me/demo/transactions)
+- [Health check](https://finguard.vedantai.me/api/health)
 
 </details>
 
